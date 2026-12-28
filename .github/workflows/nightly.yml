@@ -11,8 +11,8 @@ jobs:
     steps:
       - name: Build message title
         id: notif
-        run: echo ::set-output name=TITLE::Deauther V2 $(echo ${{ github.sha }} | cut -c -7)
-          
+        run: echo "TITLE=Deauther V2 $(echo ${{ github.sha }} | cut -c -7)" >> "$GITHUB_OUTPUT"
+
       - name: Send message
         run: |
           curl -X POST https://api.github.com/repos/spacehuhntech/nightly-deauther/dispatches \

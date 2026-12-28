@@ -45,7 +45,6 @@ extern String leftRight(String a, String b, int len);
 extern String center(String a, int len);
 extern String left(String a, int len);
 extern String right(String a, int len);
-extern String leftRight(String a, String b, int len);
 extern String replaceUtf8(String str, String r);
 
 const char D_INTRO_0[] PROGMEM = "ESP8266 Deauther";

@@ -113,14 +113,14 @@ namespace settings {
 
         EEPROMHelper::getObject(SETTINGS_ADDR, newData);
 
-        // calc and check hash
+        // check magic number
         if (newData.magic_num == MAGIC_NUM) {
             data                  = newData;
             data.version.major    = DEAUTHER_VERSION_MAJOR;
             data.version.minor    = DEAUTHER_VERSION_MINOR;
             data.version.revision = DEAUTHER_VERSION_REVISION;
             debuglnF("OK");
-            save();
+            save(true);
         } else {
             debuglnF("Invalid Hash");
 
@@ -162,7 +162,9 @@ namespace settings {
         data.sniffer.min_deauth_frames = MIN_DEAUTH_FRAMES;
 
         strncpy(data.ap.ssid, AP_SSID, 32);
+        data.ap.ssid[32] = '\0';
         strncpy(data.ap.password, AP_PASSWD, 64);
+        data.ap.password[64] = '\0';
         data.ap.hidden = AP_HIDDEN;
         uint8_t ip[4] = AP_IP_ADDR;
 
@@ -180,6 +182,9 @@ namespace settings {
 
         data.display.enabled = USE_DISPLAY;
         data.display.timeout = DISPLAY_TIMEOUT;
+
+        data.autosave.enabled = AUTOSAVE_ENABLED;
+        data.autosave.time    = AUTOSAVE_TIME;
 
         changed = true;
 

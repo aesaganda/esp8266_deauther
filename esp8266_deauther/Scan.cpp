@@ -371,7 +371,7 @@ bool Scan::isSniffing() {
 }
 
 uint8_t Scan::getPercentage() {
-    if (!isSniffing()) return 0;
+    if (!isSniffing() || (sniffTime == 0)) return 0;
 
     return (currentTime - snifferStartTime) / (sniffTime / 100);
 }
@@ -436,7 +436,9 @@ String Scan::getMode() {
 }
 
 double Scan::getScaleFactor(uint8_t height) {
-    return (double)height / (double)getMaxPacket();
+    uint32_t max = getMaxPacket();
+
+    return max ? (double)height / (double)max : 0.0;
 }
 
 uint32_t Scan::getMaxPacket() {
@@ -449,5 +451,7 @@ uint32_t Scan::getMaxPacket() {
 }
 
 uint32_t Scan::getPacketRate() {
+    if (list->size() == 0) return 0;
+
     return list->get(list->size() - 1);
 }

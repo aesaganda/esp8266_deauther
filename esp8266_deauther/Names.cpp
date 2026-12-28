@@ -20,8 +20,8 @@ void Names::load() {
         JsonArray& tmpArray = arr.get<JsonVariant>(i);
         internal_add(tmpArray.get<String>(0), tmpArray.get<String>(2), tmpArray.get<String>(3), tmpArray.get<uint8_t>(
                          4), false);
-        sort();
     }
+    sort();
 
     prnt(N_LOADED);
     prntln(FILE_PATH);
@@ -38,8 +38,6 @@ void Names::load(String filepath) {
 void Names::save(bool force) {
     if (!force && !changed) {
         return;
-
-        prntln(N_SAVED);
     }
 
     String buf = String(OPEN_BRACKET); // [
@@ -340,6 +338,7 @@ void Names::selectAll() {
     int c = count();
 
     for (int i = 0; i < c; i++) internal_select(i);
+    changed = true;
     prntln(N_SELECTED_ALL);
 }
 
@@ -347,6 +346,7 @@ void Names::deselectAll() {
     int c = count();
 
     for (int i = 0; i < c; i++) internal_deselect(i);
+    changed = true;
     prntln(N_DESELECTED_ALL);
 }
 
@@ -457,13 +457,19 @@ void Names::internal_deselect(int num) {
 }
 
 void Names::internal_add(uint8_t* mac, String name, uint8_t* bssid, uint8_t ch, bool selected) {
-    uint8_t* deviceMac = (uint8_t*)malloc(6);
-
     if (name.length() > NAME_MAX_LENGTH) name = name.substring(0, NAME_MAX_LENGTH);
+    name = fixUtf8(name);
+
+    uint8_t* deviceMac   = (uint8_t*)malloc(6);
     char* deviceName     = (char*)malloc(name.length() + 1);
     uint8_t* deviceBssid = NULL;
 
-    name = fixUtf8(name);
+    // bail out on low heap instead of writing through a NULL pointer
+    if (!deviceMac || !deviceName) {
+        free(deviceMac);
+        free(deviceName);
+        return;
+    }
 
     memcpy(deviceMac, mac, 6);
     strcpy(deviceName, name.c_str());

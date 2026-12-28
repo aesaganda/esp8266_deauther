@@ -393,7 +393,7 @@
 #endif /* ifndef ATTACK_ALL_CH */
 
 #ifndef AUTOSAVE_TIME
-  #define AUTOSAVE_TIME 60
+  #define AUTOSAVE_TIME 60000 // milliseconds (60s); compared against a millis() delta in loop()
 #endif /* ifndef ATTACK_ALL_CH */
 
 // ===== ATTACK ===== //
@@ -457,7 +457,7 @@
 #endif /* ifndef WEB_ENABLED */
 
 #ifndef WEB_CAPTIVE_PORTAL
-  #define WEB_CAPTIVE_PORTAL false
+  #define WEB_CAPTIVE_PORTAL true
 #endif /* ifndef WEB_CAPTIVE_PORTAL */
 
 #ifndef WEB_USE_SPIFFS

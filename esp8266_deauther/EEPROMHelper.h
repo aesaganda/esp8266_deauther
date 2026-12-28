@@ -34,7 +34,7 @@ class EEPROMHelper {
         }
 
         template<typename T>
-        static void getObject(const int address, const T& t) {
+        static void getObject(const int address, T& t) {
             EEPROM.get(address, t);
         }
 

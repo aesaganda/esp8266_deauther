@@ -164,12 +164,15 @@ void SimpleList<T>::add(int index, T obj) {
     newNode->data = obj;
 
     if (index == 0) {
-        listBegin = newNode;
+        newNode->next = listBegin;
+        listBegin     = newNode;
     } else {
         SimpleListNode<T>* nodePrev = getNode(index - 1);
         newNode->next  = nodePrev->next;
         nodePrev->next = newNode;
     }
+
+    isCached = false;
 
     listSize++;
     sorted = false;
@@ -294,6 +297,7 @@ void SimpleList<T>::remove(int index) {
 
     if (index == 0) {
         listBegin = nodeToDelete->next;
+        if (!listBegin) listEnd = NULL;
     } else {
         nodePrev->next = nodeToDelete->next;
 
@@ -377,36 +381,28 @@ template<typename T>
 int SimpleList<T>::search(T obj) {
     if (compare == NULL) return -1;
 
-    int i = 0;
-
-    SimpleListNode<T>* hNode = getNode(i);
-    bool found               = compare(obj, hNode->data) == 0;
-
-    while (!found && i < listSize) {
-        i++;
-        hNode = getNode(i);
-        found = compare(obj, hNode->data) == 0;
+    for (int i = 0; i < listSize; i++) {
+        SimpleListNode<T>* hNode = getNode(i);
+        if (hNode && (compare(obj, hNode->data) == 0)) return i;
     }
 
-    return found ? i : -1;
+    return -1;
 }
 
 template<typename T>
 int SimpleList<T>::searchNext(T obj) {
     if (compare == NULL) return -1;
 
-    int i = lastIndexGot;
-
+    int i                    = lastIndexGot;
     SimpleListNode<T>* hNode = lastNodeGot;
-    bool found               = compare(obj, hNode->data) == 0;
 
-    while (!found && i < listSize) {
+    while (hNode && (i < listSize)) {
+        if (compare(obj, hNode->data) == 0) return i;
         i++;
         hNode = getNode(i);
-        found = compare(obj, hNode->data) == 0;
     }
 
-    return found ? i : -1;
+    return -1;
 }
 
 template<typename T>

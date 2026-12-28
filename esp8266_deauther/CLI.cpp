@@ -36,7 +36,7 @@ void CLI::enable() {
 }
 
 void CLI::disable() {
-    enabled = true;
+    enabled = false;
     prntln(CLI_SERIAL_DISABLED);
 }
 
@@ -771,8 +771,11 @@ void CLI::runCommand(String input) {
         else if (eqls(str, S_JSON_MIN_DEAUTHS)) newSettings.sniffer.min_deauth_frames = unsignedVal;
 
         // AP
-        else if (eqls(str, S_JSON_SSID)) strncpy(newSettings.ap.ssid, strVal.c_str(), 32);
-        else if (eqls(str, S_JSON_PASSWORD)) strncpy(newSettings.ap.password, strVal.c_str(), 64);
+        else if (eqls(str, S_JSON_SSID)) {
+            strncpy(newSettings.ap.ssid, strVal.c_str(), 32); newSettings.ap.ssid[32] = '\0';
+        } else if (eqls(str, S_JSON_PASSWORD)) {
+            strncpy(newSettings.ap.password, strVal.c_str(), 64); newSettings.ap.password[64] = '\0';
+        }
         else if (eqls(str, S_JSON_HIDDEN)) newSettings.ap.hidden = boolVal;
         else if (eqls(str, S_JSON_IP)) strToIP(strVal, newSettings.ap.ip);
 
@@ -780,7 +783,9 @@ void CLI::runCommand(String input) {
         else if (eqls(str, S_JSON_WEBINTERFACE)) newSettings.web.enabled = boolVal;
         else if (eqls(str, S_JSON_CAPTIVEPORTAL)) newSettings.web.captive_portal = boolVal;
         else if (eqls(str, S_JSON_WEB_SPIFFS)) newSettings.web.use_spiffs = boolVal;
-        else if (eqls(str, S_JSON_LANG)) strncpy(newSettings.web.lang, strVal.c_str(), 3);
+        else if (eqls(str, S_JSON_LANG)) {
+            strncpy(newSettings.web.lang, strVal.c_str(), 2); newSettings.web.lang[2] = '\0';
+        }
 
         // CLI
         else if (eqls(str, S_JSON_SERIALINTERFACE)) newSettings.cli.enabled = boolVal;

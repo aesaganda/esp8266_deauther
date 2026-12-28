@@ -61,7 +61,7 @@ void Stations::removeOldest() {
     int c      = count();
 
     for (int i = 1; i < c; i++) {
-        if (*getTime(i) > *getTime(oldest)) oldest = i;
+        if (*getTime(i) < *getTime(oldest)) oldest = i;
     }
     internal_remove(oldest);
     changed = true;
@@ -353,6 +353,14 @@ void Stations::internal_add(uint8_t* mac, int accesspointNum) {
     newStation.pkts     = (uint32_t*)malloc(sizeof(uint32_t));
     newStation.time     = (uint32_t*)malloc(sizeof(uint32_t));
     newStation.selected = false;
+
+    // bail out on low heap instead of writing through a NULL pointer
+    if (!newStation.mac || !newStation.pkts || !newStation.time) {
+        free(newStation.mac);
+        free(newStation.pkts);
+        free(newStation.time);
+        return;
+    }
 
     memcpy(newStation.mac, mac, 6);
     *newStation.pkts = 1;
