@@ -10,3 +10,10 @@
 *.pyc
 
 utils/web_converter/css_html_js_minify/__pycache__/
+
+# host test binaries (run_tests.sh builds them in a temp dir)
+esp8266_deauther/test/test_*
+!esp8266_deauther/test/test_*.cpp
+
+# local firmware build output
+/build/

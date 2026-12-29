@@ -86,7 +86,7 @@ To disable the display timeout, set it to 0.
 ## IDS
 `bool ids = true;`  
 Enables the defensive intrusion detection system (deauth/beacon/probe flood detection and evil twin / rogue AP detection).  
-Can also be toggled with the `ids on` / `ids off` serial command.  
+Can also be toggled with the `ids on` / `ids off` serial command, the OLED menu, or the web **IDS** page (`/ids.html`).  
 
 ## IDS-DEAUTH-THRESHOLD
 `uint16_t idsDeauthThreshold = 10;`  
@@ -109,8 +109,9 @@ Enables serial interface.
 Enables echo for each incoming message over serial.  
 
 ## WEB-INTERFACE
-`bool webInterface = false;`  
+`bool webInterface = true;`  
 Enables web interface.  
+The web API is protected by the AP password and a command allowlist; see [README.md](README.md#web-api-security) and [SECURITY.md](SECURITY.md). The AP password is not exposed through `/settings.json`.  
 
 ## WEB-SPIFFS
 `bool webSpiffs = false`  

@@ -1,7 +1,7 @@
 <!--- This software is licensed under the MIT License: https://github.com/spacehuhntech/esp8266_deauther -->
 
 <!Doctype html>
-<html>
+<html lang="en">
 
 <head>
 	<meta charset="UTF-8">
@@ -20,13 +20,14 @@
 	<nav>
 		<ul class="menu">
 			<li><a href="scan.html" data-translate="scan">Scan</a></li>
-			<li><a href="ssids.html" data-translate="ssids">SSIDs</a></li>
+			<li><a href="ssids.html" data-translate="ssids" class="active" aria-current="page">SSIDs</a></li>
 			<li><a href="attack.html" data-translate="attacks">Attack</a></li>
+			<li><a href="ids.html" data-translate="ids">IDS</a></li>
 			<li><a href="settings.html" data-translate="settings">Settings</a></li>
 		</ul>
 	</nav>
 
-	<div id="status"></div>
+	<div id="status" role="status" aria-live="polite"></div>
 
 	<div class="container">
 		<div class="row">
@@ -44,7 +45,7 @@
 		</div>
 		<div class="row">
 			<div class="col-6">
-				<label>WPA2</label>
+				<label for="enc">WPA2</label>
 			</div>
 			<div class="col-6">
 				<label class='checkBoxContainer'><input id="enc" type='checkbox'><span class='checkmark'></span></label>
@@ -52,7 +53,7 @@
 		</div>
 		<div class="row">
 			<div class="col-6">
-				<label data-translate="number">Number</label>
+				<label for="ssidNum" data-translate="number">Number</label>
 			</div>
 			<div class="col-6">
 				<input id="ssidNum" type="number" value="1" max="60" min="1">
@@ -60,7 +61,7 @@
 		</div>
 		<div class="row">
 			<div class="col-6">
-				<label data-translate="overwrite">Overwrite</label>
+				<label for="overwrite" data-translate="overwrite">Overwrite</label>
 			</div>
 			<div class="col-6">
 				<label class='checkBoxContainer'><input id="overwrite" type='checkbox' checked><span
@@ -69,13 +70,13 @@
 		</div>
 		<div class="row">
 			<div class="col-12">
-				<button onclick="add()" data-translate="add">add</button>
-				<button onclick="addSelected()" data-translate="add_selected">clone selected APs</button>
+				<button type="button" onclick="add()" data-translate="add">add</button>
+				<button type="button" onclick="addSelected()" data-translate="add_selected">clone selected APs</button>
 			</div>
 		</div>
 		<div class="row">
 			<div class="col-12">
-				<button onclick="load()" class="right" data-translate="reload">Reload</button>
+				<button type="button" onclick="load()" class="right" data-translate="reload">Reload</button>
 				<p>
 					<span class="red" data-translate="info_span">INFO:</span><br>
 					<span data-translate="ssids_info">
@@ -100,12 +101,12 @@
 		</div>
 		<div class="row">
 			<div class="col-12">
-				<button onclick="enableRandom()" id="randomBtn">Enable Random Mode</button>
+				<button type="button" onclick="enableRandom()" id="randomBtn">Enable Random Mode</button>
 				<p data-translate="random_desc">Enable the random mode to generate a random SSID list in a given
 					interval.</p>
 				<hr>
 				<table id="ssidTable"></table>
-				<button onclick="removeAll()" class="red" data-translate="remove_all">Remove All</button>
+				<button type="button" onclick="removeAll()" class="red" data-translate="remove_all">Remove All</button>
 			</div>
 		</div>
 	</div>

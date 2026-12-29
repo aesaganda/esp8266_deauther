@@ -3,6 +3,7 @@ name: Host Unit Tests
 on:
   push:
   pull_request:
+  workflow_dispatch:
 
 jobs:
   host-tests:
@@ -11,34 +12,14 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
-      - name: Run IDS logic tests
-        working-directory: esp8266_deauther/test
-        run: |
-          g++ -std=c++11 -Wall -Wextra -Werror test_ids_logic.cpp -o test_ids_logic
-          ./test_ids_logic
-          g++ -std=c++11 -Wall -Wextra -Werror -fsanitize=address,undefined test_ids_logic.cpp -o test_ids_logic_san
-          ./test_ids_logic_san
+      - name: Run host unit tests (with ASan/UBSan)
+        run: bash esp8266_deauther/test/run_tests.sh
 
-      - name: Run checksum tests
-        working-directory: esp8266_deauther/test
-        run: |
-          g++ -std=c++11 -Wall -Wextra -Werror test_checksum.cpp -o test_checksum
-          ./test_checksum
-          g++ -std=c++11 -Wall -Wextra -Werror -fsanitize=address,undefined test_checksum.cpp -o test_checksum_san
-          ./test_checksum_san
+      - name: Check generated web assets and language files
+        run: python3 utils/web_converter/webConverter.py --check
 
-      - name: Run time parser tests
-        working-directory: esp8266_deauther/test
+      - name: Syntax-check web JavaScript
         run: |
-          g++ -std=c++11 -Wall -Wextra -Werror test_time_util.cpp -o test_time_util
-          ./test_time_util
-          g++ -std=c++11 -Wall -Wextra -Werror -fsanitize=address,undefined test_time_util.cpp -o test_time_util_san
-          ./test_time_util_san
-
-      - name: Run SimpleList tests
-        working-directory: esp8266_deauther/test
-        run: |
-          g++ -std=c++11 -Wall -Wextra -Werror test_simplelist.cpp -o test_simplelist
-          ./test_simplelist
-          g++ -std=c++11 -Wall -Wextra -Werror -fsanitize=address,undefined test_simplelist.cpp -o test_simplelist_san
-          ./test_simplelist_san
+          for f in web_interface/js/*.js; do
+            node --check "$f"
+          done

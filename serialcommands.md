@@ -81,11 +81,12 @@ While sniffing, the IDS detects deauth floods, beacon floods, probe floods and e
 Alerts are printed to the serial console, written to `/ids.log` (previous log kept as `/ids.log.old`), shown on the display and indicated by the alert LED color.  
 - **status** (optional, default): prints current IDS rates and alert count.  
 - **on** / **off**: enables or disables the IDS and saves the setting.  
-- **ack**: acknowledges the current alert (clears LED/display alert hold).  
+- **ack**: acknowledges the current alert (silences the LED/display hold without re-arming the same alert kind).  
 - **log**: prints the IDS alert log.  
-- **clear**: deletes the IDS alert log and resets alert state.  
+- **clear**: deletes both `/ids.log` and `/ids.log.old` and resets alert state and counters.  
 
-IDS status is also available from the web interface at `/ids.json`.  
+IDS status is also available from the web interface at `/ids.json`, and the web **IDS** page (`/ids.html`) shows live rates, alert kind/time, per-type counts and the alert log (`/ids.log`).  
+Alerts are de-duplicated by alert kind (floods) or normalized finding (evil twin), so a fluctuating frame rate does not raise a new alert every second; the same condition is re-raised after 30 seconds, and a cleared flood re-arms immediately.  
 Flood thresholds can be tuned with `set idsDeauthThreshold <n>`, `set idsBeaconThreshold <n>` and `set idsProbeThreshold <n>` (frames per second, 0 disables the detector).  
 Evil twin detection works both from active AP scans and passively from beacon frames observed while sniffing.  
 While sniffing with channel hopping enabled, IDS rates are reported per channel (the time spent on each channel is accounted for), so a flood on a single channel is not diluted by hopping.  

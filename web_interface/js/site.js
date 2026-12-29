@@ -1,6 +1,7 @@
 /* This software is licensed under the MIT License: https://github.com/spacehuhntech/esp8266_deauther */
 
 var langJson = {};
+var langFallbackTried = false;
 
 function getE(name) {
 	return document.getElementById(name);
@@ -28,18 +29,33 @@ function convertLineBreaks(str) {
 	return "";
 }
 
+/* Quote an untrusted value for a CLI command. The CLI treats backslash as an
+   escape character, toggles quoting on unescaped double quotes, and splits
+   commands on unescaped ";;", so escape all three before embedding a value.
+   This is defence-in-depth on top of the server-side command allowlist. */
+function quoteArg(value) {
+	return '"' + String(value === undefined || value === null ? "" : value)
+		.replace(/\\/g, '\\\\')
+		.replace(/"/g, '\\"')
+		.replace(/;/g, '\\;')
+		.replace(/[\r\n\t]/g, ' ') + '"';
+}
+
 function showMessage(msg) {
-	if (msg.startsWith("ERROR")) {
-		getE("status").style.backgroundColor = "#d33";
-		getE("status").innerHTML = "disconnected";
+	var status = getE("status");
+	if (!status) return;
+
+	if (msg && msg.indexOf("ERROR") === 0) {
+		status.style.backgroundColor = "#d33";
+		status.textContent = "disconnected";
 
 		console.error("disconnected (" + msg + ")");
-	} else if (msg.startsWith("LOADING")) {
-		getE("status").style.backgroundColor = "#fc0";
-		getE("status").innerHTML = "loading...";
+	} else if (msg && msg.indexOf("LOADING") === 0) {
+		status.style.backgroundColor = "#fc0";
+		status.textContent = "loading...";
 	} else {
-		getE("status").style.backgroundColor = "#3c5";
-		getE("status").innerHTML = "connected";
+		status.style.backgroundColor = "#3c5";
+		status.textContent = "connected";
 
 		console.log("" + msg + "");
 	}
@@ -76,7 +92,9 @@ function getFile(adr, callback, timeout, method, onTimeout, onError, raw) {
 
 	request.timeout = timeout;
 	request.ontimeout = onTimeout;
-	request.onerror = onError;
+	request.onerror = function () {
+		onError("ERROR: network error loading " + adr);
+	};
 	request.overrideMimeType("application/json");
 
 	request.onreadystatechange = function () {
@@ -84,6 +102,9 @@ function getFile(adr, callback, timeout, method, onTimeout, onError, raw) {
 			if (this.status == 200) {
 				showMessage("CONNECTED");
 				callback(this.responseText);
+			} else if (this.status > 0) {
+				/* surface rejected/failed requests instead of leaving "loading..." forever */
+				onError("ERROR: HTTP " + this.status + " for " + adr);
 			}
 		}
 	};
@@ -101,22 +122,62 @@ function lang(key) {
 }
 
 /* run a CLI command over the web API with proper URL encoding */
-function runCmd(cmd, callback) {
+function runCmd(cmd, callback, onError) {
 	if (callback === undefined) callback = function () { };
-	getFile("run?cmd=" + encodeURIComponent(cmd), callback, 8000, "GET", undefined, undefined, true);
+	getFile("run?cmd=" + encodeURIComponent(cmd), callback, 8000, "GET", undefined, onError, true);
+}
+
+function applyLang() {
+	var elements = document.querySelectorAll("[data-translate]");
+	for (var i = 0; i < elements.length; i++) {
+		var element = elements[i];
+		element.innerHTML = lang(element.getAttribute("data-translate"));
+	}
+	var language = langJson["lang"] || "en";
+	document.querySelector('html').setAttribute("lang", language);
+	if (typeof load !== 'undefined') load();
 }
 
 function parseLang(fileStr) {
-	langJson = JSON.parse(fileStr);
-	if (langJson["lang"] != "en") {// no need to update the HTML	
-		var elements = document.querySelectorAll("[data-translate]");
-		for (i = 0; i < elements.length; i++) {
-			var element = elements[i];
-			element.innerHTML = lang(element.getAttribute("data-translate"));
-		}
+	var parsed = null;
+	try {
+		parsed = JSON.parse(fileStr);
+	} catch (e) {
+		console.error("Invalid language file", e);
 	}
-	document.querySelector('html').setAttribute("lang", langJson["lang"]);
-	if (typeof load !== 'undefined') load();
+
+	if (!parsed || typeof parsed !== "object") {
+		if (!langFallbackTried) {
+			langFallbackTried = true;
+			getFile("lang/en.lang", parseLang);
+			return;
+		}
+		parsed = {};
+	}
+	langJson = parsed;
+
+	var loadedLang = langJson["lang"] || "en";
+
+	/* English is the fallback for missing keys. Merge it in for non-English
+	   languages so partially translated files never leave blank labels. */
+	if (loadedLang != "en") {
+		getFile("lang/en.lang", function (enRes) {
+			try {
+				var en = JSON.parse(enRes);
+				for (var key in en) {
+					if (Object.prototype.hasOwnProperty.call(en, key) &&
+						!Object.prototype.hasOwnProperty.call(langJson, key)) {
+						langJson[key] = en[key];
+					}
+				}
+			} catch (e) {
+				console.error("Invalid English fallback language file", e);
+			}
+			applyLang();
+		}, 2000, "GET", applyLang, applyLang);
+	} else {
+		applyLang();
+	}
 }
 
 function loadLang() {
@@ -134,6 +195,9 @@ function loadLang() {
 }
 
 window.addEventListener('load', function () {
-	getE("status").style.backgroundColor = "#3c5";
-	getE("status").innerHTML = "connected";
+	var status = getE("status");
+	if (status && !status.textContent) {
+		status.style.backgroundColor = "#3c5";
+		status.textContent = "connected";
+	}
 });

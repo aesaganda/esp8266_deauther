@@ -1,7 +1,7 @@
 <!--- This software is licensed under the MIT License: https://github.com/spacehuhntech/esp8266_deauther -->
 
 <!Doctype html>
-<html>
+<html lang="en">
 
 <head>
 	<meta charset="UTF-8">
@@ -22,23 +22,21 @@
 			<li><a href="scan.html" data-translate="scan">Scan</a></li>
 			<li><a href="ssids.html" data-translate="ssids">SSIDs</a></li>
 			<li><a href="attack.html" data-translate="attacks">Attack</a></li>
-			<li><a href="settings.html" data-translate="settings">Settings</a></li>
+			<li><a href="ids.html" data-translate="ids">IDS</a></li>
+			<li><a href="settings.html" data-translate="settings" class="active" aria-current="page">Settings</a></li>
 		</ul>
 	</nav>
 
-	<div id="status"></div>
+	<div id="status" role="status" aria-live="polite"></div>
 
 	<div class="container">
 		<div class="row">
 			<div class="col-12">
 				<h1 class="header" data-translate="settings">Settings</h1>
 
-				<button
-					onclick="getFile('run?cmd=stopap');alert('Turning off access point now. Restart your Deauther to be able to connect again.')"
-					class="red" data-translate="wifi_off">WiFi off</button>
-				<button onclick="getFile('run?cmd=reset;;save settings')" class="red"
-					data-translate="reset">Reset</button>
-				<button onclick="getFile('run?cmd=reboot')" class="red right" data-translate="reboot">reboot</button>
+				<button type="button" onclick="wifiOff()" class="red" data-translate="wifi_off">WiFi off</button>
+				<button type="button" onclick="resetSettings()" class="red" data-translate="reset">Reset</button>
+				<button type="button" onclick="rebootDevice()" class="red right" data-translate="reboot">reboot</button>
 
 				<p>
 					<span class="red" data-translate="info_span">INFO:</span><br>

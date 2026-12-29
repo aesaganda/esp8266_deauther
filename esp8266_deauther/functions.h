@@ -8,6 +8,7 @@ extern "C" {
   #include "user_interface.h"
 }
 #include "src/ArduinoJson-v5.13.5/ArduinoJson.h"
+#include "JsonEscape.h"
 
 /*
    Here is a collection of useful functions and variables.
@@ -20,10 +21,20 @@ uint8_t broadcast[6] = { 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF };
 uint8_t wifi_channel = 1;
 
 // ===== UTF8 FIX ===== //
+// JSON-safe string escaping: quotes, backslashes and control characters are
+// escaped so untrusted SSIDs/names cannot corrupt scan.json, names.json or
+// ssids.json. Valid UTF-8 bytes pass through unchanged (see JsonEscape.h).
 String escape(String str) {
-    str.replace(String(BACKSLASH), String(BACKSLASH) + String(BACKSLASH));
-    str.replace(String(DOUBLEQUOTES), String(BACKSLASH) + String(DOUBLEQUOTES));
-    return str;
+    String result;
+    result.reserve(str.length() + 8);
+
+    for (unsigned int i = 0; i < str.length(); i++) {
+        char   tmp[6];
+        size_t n = jsonEscapeChar((unsigned char)str.charAt(i), tmp);
+
+        for (size_t j = 0; j < n; j++) result += tmp[j];
+    }
+    return result;
 }
 
 bool ascii(char c) {

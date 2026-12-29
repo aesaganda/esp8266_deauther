@@ -29,6 +29,9 @@ jobs:
             flags: "-DIDS_ENABLED=false"
           - board: DEFAULT_ESP8266
             flags: "-DUSE_DISPLAY=false -DUSE_LED=false"
+          # Defensive-only deployment: scanning/IDS stay available, web attack commands are rejected.
+          - board: DEFAULT_ESP8266
+            flags: "-DWEB_ALLOW_ATTACK_COMMANDS=false"
 
     steps:
       - uses: actions/checkout@v4

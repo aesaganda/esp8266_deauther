@@ -1,7 +1,7 @@
 <!--- This software is licensed under the MIT License: https://github.com/spacehuhntech/esp8266_deauther -->
 
 <!Doctype html>
-<html>
+<html lang="en">
 
 <head>
 	<meta charset="UTF-8">
@@ -19,23 +19,24 @@
 <body onload="loadLang()">
 	<nav>
 		<ul class="menu">
-			<li><a href="scan.html" data-translate="scan">Scan</a></li>
+			<li><a href="scan.html" data-translate="scan" class="active" aria-current="page">Scan</a></li>
 			<li><a href="ssids.html" data-translate="ssids">SSIDs</a></li>
 			<li><a href="attack.html" data-translate="attacks">Attack</a></li>
+			<li><a href="ids.html" data-translate="ids">IDS</a></li>
 			<li><a href="settings.html" data-translate="settings">Settings</a></li>
 		</ul>
 	</nav>
 
-	<div id="status"></div>
+	<div id="status" role="status" aria-live="polite"></div>
 
 	<div class="container">
 		<div class="row">
 			<div class="col-12">
 				<h1 class="header" data-translate="scan">Scan</h1>
 
-				<button id=scanZero onclick="scan(0)">Scan APs</button>
-				<button id=scanOne onclick="scan(1)">Scan Stations</button>
-				<button id=RButton onclick="load()" data-translate="reload" class="right">Reload</button>
+				<button id="scanZero" type="button" onclick="scan(0)">Scan APs</button>
+				<button id="scanOne" type="button" onclick="scan(1)">Scan Stations</button>
+				<button id="RButton" type="button" onclick="load()" data-translate="reload" class="right">Reload</button>
 			</div>
 		</div>
 		<div class="row">
@@ -64,7 +65,7 @@
 		</div>
 		<div class="row">
 			<div class="col-6">
-				<label data-translate="station_scan_time">Station Scan Time</label>
+				<label for="scanTime" data-translate="station_scan_time">Station Scan Time</label>
 			</div>
 			<div class="col-6">
 				<input type="number" value="15" id="scanTime">s
@@ -89,23 +90,23 @@
 
 				<h2><span>Access Points</span>: <span id="apNum"></span></h2>
 				<table id="apTable"></table>
-				<button onclick="selectAll(0,true)" data-translate="select_all">select all</button>
-				<button onclick="selectAll(0,false)" data-translate="deselect_all">deselect all</button>
+				<button type="button" onclick="selectAll(0,true)" data-translate="select_all">select all</button>
+				<button type="button" onclick="selectAll(0,false)" data-translate="deselect_all">deselect all</button>
 
 				<hr>
 
 				<h2><span>Stations</span>: <span id="stNum"></span></h2>
 				<table id="stTable"></table>
-				<button onclick="selectAll(1,true)" data-translate="select_all">select all</button>
-				<button onclick="selectAll(1,false)" data-translate="deselect_all">deselect all</button>
+				<button type="button" onclick="selectAll(1,true)" data-translate="select_all">select all</button>
+				<button type="button" onclick="selectAll(1,false)" data-translate="deselect_all">deselect all</button>
 
 				<hr>
 
 				<h2><span data-translate="devices">Saved Devices</span>: <span id="nNum"></span></h2>
 				<table id="nTable"></table>
-				<button onclick="selectAll(2,true)" data-translate="select_all">select all</button>
-				<button onclick="selectAll(2,false)" data-translate="deselect_all">deselect all</button>
-				<button onclick="add(2)" data-translate="new">new</button>
+				<button type="button" onclick="selectAll(2,true)" data-translate="select_all">select all</button>
+				<button type="button" onclick="selectAll(2,false)" data-translate="deselect_all">deselect all</button>
+				<button type="button" onclick="add(2)" data-translate="new">new</button>
 			</div>
 		</div>
 	</div>

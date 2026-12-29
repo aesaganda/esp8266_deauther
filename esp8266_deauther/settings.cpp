@@ -8,6 +8,7 @@
 #include "language.h"     // prnt and prntln
 #include "EEPROMHelper.h" // To load and save settings_t
 #include "debug.h"
+#include "LanguageCodes.h"
 
 #define MAGIC_NUM 3416245
 
@@ -109,7 +110,9 @@ namespace settings {
 
         // Access Point
         JSON_VALUE(S_JSON_SSID, data.ap.ssid);
-        JSON_VALUE(S_JSON_PASSWORD, data.ap.password);
+        // Never expose the AP password over /settings.json. The web UI shows a
+        // blank password field and only sends a new value when one is typed in.
+        JSON_VALUE(S_JSON_PASSWORD, "");
         JSON_FLAG(S_JSON_HIDDEN, data.ap.hidden);
         JSON_DEC(S_JSON_IP, data.ap.ip, 4);
 
@@ -233,6 +236,11 @@ namespace settings {
             data.attack.deauths_per_target    = DEAUTHS_PER_TARGET;
             data.attack.probe_frames_per_ssid = PROBE_FRAMES_PER_SSID;
             migrated                          = true;
+        }
+        if (!languageCodeSupported(data.web.lang)) {
+            memset(data.web.lang, 0, sizeof(data.web.lang));
+            strncpy(data.web.lang, DEFAULT_LANG, sizeof(data.web.lang) - 1);
+            migrated = true;
         }
 
         data.crc = settingsComputeCRC(data);

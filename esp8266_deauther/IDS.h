@@ -78,11 +78,12 @@ class IDS {
 
     private:
         void checkEvilTwins();
-        void raise(const String& msg);
+        void raise(uint8_t kind, const String& msg);
 
         bool enabled = true;
 
-        bool hasRaised = false;
+        bool hasRaised         = false;
+        bool alertAcknowledged = false;
 
         uint32_t lastEvilTwinScan    = 0;
         uint32_t lastAlertLogTime    = 0;
@@ -102,7 +103,7 @@ class IDS {
         bool beaconActive = false;
         bool probeActive  = false;
 
-        uint8_t activeAlertKind = IDS_ALERT_NONE; // priority latch when multiple floods occur
+        uint8_t lastAlertKind = IDS_ALERT_NONE; // kind of the currently latched alert
         String  deauthMsg, beaconMsg, probeMsg;   // pending per-type messages for the current window
 
         struct ObservedAP {
@@ -117,6 +118,7 @@ class IDS {
         uint32_t totalBeacons = 0;
         uint32_t totalProbes  = 0;
         uint16_t alertCount   = 0;
+        uint16_t kindAlertCounts[IDS_ALERT_KIND_COUNT] = { 0 }; // alerts per kind
 
         String lastAlertMsg = String();
 };

@@ -17,13 +17,14 @@ void IDS::setEnabled(bool e) {
 
     // don't resurrect an old alert when re-enabled shortly after disabling
     if (!enabled) {
-        hasRaised        = false;
-        lastAlertTime    = 0;
-        lastAlertLogTime = 0;
-        deauthActive     = false;
-        beaconActive     = false;
-        probeActive      = false;
-        activeAlertKind  = IDS_ALERT_NONE;
+        hasRaised         = false;
+        alertAcknowledged = false;
+        lastAlertTime     = 0;
+        lastAlertLogTime  = 0;
+        deauthActive      = false;
+        beaconActive      = false;
+        probeActive       = false;
+        lastAlertKind     = IDS_ALERT_NONE;
     }
 }
 
@@ -50,12 +51,13 @@ uint16_t IDS::getProbeThreshold() {
 }
 
 bool IDS::isAlerting() {
-    return enabled && hasRaised && (currentTime - lastAlertTime < IDS_ALERT_HOLD_TIME);
+    return enabled && hasRaised && !alertAcknowledged && (currentTime - lastAlertTime < IDS_ALERT_HOLD_TIME);
 }
 
 void IDS::acknowledge() {
-    hasRaised     = false;
-    lastAlertTime = 0;
+    // Keep the alert latched for de-duplication so acknowledging a persistent
+    // flood silences the LED/UI instead of re-alerting on the next second.
+    alertAcknowledged = true;
 }
 
 String IDS::getLastAlert() {
@@ -78,19 +80,30 @@ uint16_t IDS::getAlertCount() {
     return alertCount;
 }
 
-void IDS::raise(const String& msg) {
+void IDS::raise(uint8_t kind, const String& msg) {
     if (!enabled) return;
 
-    // edge-triggered: an identical alert repeating while the condition persists
-    // is only re-raised after IDS_ALERT_REPEAT (prevents sticky UI/LED and alert-count inflation)
-    if (hasRaised && (msg == lastAlertMsg) && (currentTime - lastAlertChangeTime < IDS_ALERT_REPEAT)) return;
+    // Edge-triggered: a flood that persists is only re-raised after
+    // IDS_ALERT_REPEAT. Compare the alert kind rather than the full message,
+    // because flood messages include the fluctuating frame rate.
+    // Distinct evil-twin findings still compare their full messages.
+    if (idsShouldSuppressAlert(hasRaised, lastAlertKind, kind, lastAlertMsg.c_str(), msg.c_str(),
+                               currentTime - lastAlertChangeTime, IDS_ALERT_REPEAT)) {
+        // Keep the displayed detail (latest frame rate / latest alert) fresh
+        // without counting, logging or re-arming an acknowledged alert.
+        lastAlertMsg = msg;
+        return;
+    }
 
     hasRaised           = true;
+    alertAcknowledged   = false;
+    lastAlertKind       = kind;
     lastAlertMsg        = msg;
     lastAlertTime       = currentTime;
     lastAlertChangeTime = currentTime;
 
     if (alertCount < 0xFFFF) alertCount++;
+    if ((kind < IDS_ALERT_KIND_COUNT) && (kindAlertCounts[kind] < 0xFFFF)) kindAlertCounts[kind]++;
 
     // throttle logging/serial output so a running attack doesn't spam them
     if ((lastAlertLogTime != 0) && (currentTime - lastAlertLogTime < IDS_ALERT_COOLDOWN)) return;
@@ -157,12 +170,22 @@ void IDS::onFrameCounts(uint16_t deauths, uint16_t beacons, uint16_t probes) {
         probeMsg   = String("Probe flood detected! ") + String(probes) + String(" frames/s");
     }
 
-    if (kind != IDS_ALERT_NONE) {
-        activeAlertKind = kind;
-
-        if (kind == IDS_ALERT_DEAUTH) raise(deauthMsg);
-        else if (kind == IDS_ALERT_BEACON) raise(beaconMsg);
-        else raise(probeMsg);
+    if (kind == IDS_ALERT_NONE) {
+        // Re-arm instantly when a flood episode has fully cleared. Otherwise a
+        // new deauth burst shortly after the previous one would be swallowed by
+        // the 30s repeat window. Evil-twin latency is left untouched here.
+        if ((lastAlertKind != IDS_ALERT_NONE) && (lastAlertKind != IDS_ALERT_EVILTWIN) &&
+            !deauthActive && !beaconActive && !probeActive) {
+            hasRaised         = false;
+            alertAcknowledged = false;
+            lastAlertKind     = IDS_ALERT_NONE;
+        }
+    } else if (kind == IDS_ALERT_DEAUTH) {
+        raise(kind, deauthMsg);
+    } else if (kind == IDS_ALERT_BEACON) {
+        raise(kind, beaconMsg);
+    } else {
+        raise(kind, probeMsg);
     }
 }
 
@@ -174,7 +197,7 @@ void IDS::onDeauthCount(uint16_t deauthsThisSecond) {
     if (!enabled) return;
 
     if (!attack.isRunning() && idsIsDeauthFlood(deauthsThisSecond, deauthThreshold)) {
-        raise(String("Deauth flood detected! ") + String(deauthsThisSecond) + String(" frames/s"));
+        raise(IDS_ALERT_DEAUTH, String("Deauth flood detected! ") + String(deauthsThisSecond) + String(" frames/s"));
     }
 }
 
@@ -186,7 +209,7 @@ void IDS::onBeaconCount(uint16_t beaconsThisSecond) {
     if (!enabled) return;
 
     if (idsIsBeaconFlood(beaconsThisSecond, beaconThreshold)) {
-        raise(String("Beacon flood detected! ") + String(beaconsThisSecond) + String(" frames/s"));
+        raise(IDS_ALERT_BEACON, String("Beacon flood detected! ") + String(beaconsThisSecond) + String(" frames/s"));
     }
 }
 
@@ -198,7 +221,7 @@ void IDS::onProbeCount(uint16_t probesThisSecond) {
     if (!enabled) return;
 
     if (idsIsProbeFlood(probesThisSecond, probeThreshold)) {
-        raise(String("Probe flood detected! ") + String(probesThisSecond) + String(" frames/s"));
+        raise(IDS_ALERT_PROBE, String("Probe flood detected! ") + String(probesThisSecond) + String(" frames/s"));
     }
 }
 
@@ -245,12 +268,26 @@ void IDS::observeBeacon(const IdsBeaconInfo& beacon) {
                               ? String(" (encryption mismatch)")
                               : String();
 
-            activeAlertKind = idsHigherPriority(activeAlertKind, IDS_ALERT_EVILTWIN);
+            // Normalize MAC order so A-then-B and B-then-A produce the same
+            // alert text; otherwise interleaved beacons defeat de-duplication.
+            const uint8_t* firstMac  = observedAPs[i].info.bssid;
+            const uint8_t* secondMac = beacon.bssid;
+            uint8_t        firstCh   = observedAPs[i].info.channel;
+            uint8_t        secondCh  = beacon.channel;
 
-            raise(String("Possible evil twin / rogue AP: SSID \"") + String(clean) + String("\" seen on ") +
-                  macToStr(observedAPs[i].info.bssid) + String(" (ch ") +
-                  String(observedAPs[i].info.channel) + String(") and ") +
-                  macToStr(beacon.bssid) + String(" (ch ") + String(beacon.channel) + String(")") + note);
+            if (memcmp(firstMac, secondMac, 6) > 0) {
+                const uint8_t* tmpMac = firstMac;
+                firstMac              = secondMac;
+                secondMac             = tmpMac;
+                uint8_t tmpCh         = firstCh;
+                firstCh               = secondCh;
+                secondCh              = tmpCh;
+            }
+
+            raise(IDS_ALERT_EVILTWIN,
+                  String("Possible evil twin / rogue AP: SSID \"") + String(clean) + String("\" seen on ") +
+                  macToStr(firstMac) + String(" (ch ") + String(firstCh) + String(") and ") +
+                  macToStr(secondMac) + String(" (ch ") + String(secondCh) + String(")") + note);
         }
     }
 
@@ -302,8 +339,27 @@ void IDS::checkEvilTwins() {
                 char cleanSsid[33];
                 idsSanitize(ssidA.c_str(), cleanSsid, sizeof(cleanSsid));
 
-                raise(String("Possible evil twin / rogue AP: SSID \"") + String(cleanSsid) + String("\" seen on ") +
-                      macToStr(macA) + String(" and ") + macToStr(macB));
+                const uint8_t* firstMac  = macA;
+                const uint8_t* secondMac = macB;
+                uint8_t        firstCh   = accesspoints.getCh(i);
+                uint8_t        secondCh  = accesspoints.getCh(j);
+                bool           encDiff   = accesspoints.getEnc(i) != accesspoints.getEnc(j);
+
+                if (memcmp(firstMac, secondMac, 6) > 0) {
+                    const uint8_t* tmpMac = firstMac;
+                    firstMac              = secondMac;
+                    secondMac             = tmpMac;
+                    uint8_t tmpCh         = firstCh;
+                    firstCh               = secondCh;
+                    secondCh              = tmpCh;
+                }
+
+                String note = encDiff ? String(" (encryption mismatch)") : String();
+
+                raise(IDS_ALERT_EVILTWIN,
+                      String("Possible evil twin / rogue AP: SSID \"") + String(cleanSsid) + String("\" seen on ") +
+                      macToStr(firstMac) + String(" (ch ") + String(firstCh) + String(") and ") +
+                      macToStr(secondMac) + String(" (ch ") + String(secondCh) + String(")") + note);
             }
         }
     }
@@ -328,6 +384,7 @@ void IDS::update() {
 
 void IDS::clearLog() {
     LittleFS.remove(IDS_LOG_PATH);
+    LittleFS.remove(String(IDS_LOG_PATH) + String(".old"));
 
     // clearing the log also acknowledges/reset the alert state
     alertCount          = 0;
@@ -339,7 +396,10 @@ void IDS::clearLog() {
     deauthActive        = false;
     beaconActive        = false;
     probeActive         = false;
-    activeAlertKind     = IDS_ALERT_NONE;
+    lastAlertKind       = IDS_ALERT_NONE;
+    alertAcknowledged   = false;
+
+    for (uint8_t i = 0; i < IDS_ALERT_KIND_COUNT; i++) kindAlertCounts[i] = 0;
 
     // forget passively observed APs so a new detection starts from a clean baseline
     for (int i = 0; i < IDS_OBSERVED_APS; i++) observedAPs[i].used = false;
@@ -347,7 +407,7 @@ void IDS::clearLog() {
 
 String IDS::getStatusJSON() {
     String json = String('{');
-    json.reserve(512);
+    json.reserve(640);
 
     json += String("\"enabled\":") + b2s(enabled) + String(',');
     json += String("\"alerting\":") + b2s(isAlerting()) + String(',');
@@ -361,6 +421,12 @@ String IDS::getStatusJSON() {
     json += String("\"deauthThreshold\":") + String(deauthThreshold) + String(',');
     json += String("\"beaconThreshold\":") + String(beaconThreshold) + String(',');
     json += String("\"probeThreshold\":") + String(probeThreshold) + String(',');
+    json += String("\"alertKind\":\"") + String(idsAlertKindName(lastAlertKind)) + String("\",");
+    json += String("\"lastAlertTime\":") + String(lastAlertTime) + String(',');
+    json += String("\"deauthAlerts\":") + String(kindAlertCounts[IDS_ALERT_DEAUTH]) + String(',');
+    json += String("\"beaconAlerts\":") + String(kindAlertCounts[IDS_ALERT_BEACON]) + String(',');
+    json += String("\"probeAlerts\":") + String(kindAlertCounts[IDS_ALERT_PROBE]) + String(',');
+    json += String("\"evilTwinAlerts\":") + String(kindAlertCounts[IDS_ALERT_EVILTWIN]) + String(',');
 
     char cleanMsg[160];
     idsSanitize(lastAlertMsg.c_str(), cleanMsg, sizeof(cleanMsg));

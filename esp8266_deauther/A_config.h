@@ -464,6 +464,13 @@
   #define WEB_USE_SPIFFS false
 #endif /* ifndef WEB_USE_SPIFFS */
 
+// Allow the web UI to start/stop attacks. Set to false for a defensive-only
+// deployment: scanning, IDS and monitoring stay available, attack commands
+// from the web API are rejected with 403.
+#ifndef WEB_ALLOW_ATTACK_COMMANDS
+  #define WEB_ALLOW_ATTACK_COMMANDS true
+#endif /* ifndef WEB_ALLOW_ATTACK_COMMANDS */
+
 #ifndef DEFAULT_LANG
   #define DEFAULT_LANG "en"
 #endif /* ifndef DEFAULT_LANG */

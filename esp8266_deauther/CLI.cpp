@@ -6,6 +6,7 @@
 #include "settings.h"
 #include "wifi.h"
 #include "TimeUtil.h"
+#include "LanguageCodes.h"
 
 /*
    Shitty code used less resources so I will keep this clusterfuck as it is,
@@ -245,9 +246,17 @@ void CLI::runCommand(String input) {
     }
 
     if (settings::getCLISettings().serial_echo) {
-        // print command
-        prnt(CLI_INPUT_PREFIX);
-        prntln(input);
+        // Never echo a password change over serial (it would end up in logs).
+        String echoCheck = input;
+        echoCheck.trim();
+        echoCheck.toLowerCase();
+        bool sensitive = echoCheck.startsWith("set password");
+
+        if (!sensitive) {
+            // print command
+            prnt(CLI_INPUT_PREFIX);
+            prntln(input);
+        }
     }
 
     if (list->size() == 0) return;
@@ -783,7 +792,12 @@ void CLI::runCommand(String input) {
 
         // AP
         else if (eqls(str, S_JSON_SSID)) prntln(settings::getAccessPointSettings().ssid);
-        else if (eqls(str, S_JSON_PASSWORD)) prntln(settings::getAccessPointSettings().password);
+        else if (eqls(str, S_JSON_PASSWORD)) {
+            // Do not print the AP password to serial logs.
+            String masked = String();
+            for (size_t i = 0; i < strlen(settings::getAccessPointSettings().password); i++) masked += '*';
+            prntln(masked);
+        }
         else if (eqls(str, S_JSON_HIDDEN)) prntln(settings::getAccessPointSettings().hidden);
         else if (eqls(str, S_JSON_IP)) prntln(settings::getAccessPointSettings().ip);
 
@@ -903,7 +917,7 @@ void CLI::runCommand(String input) {
         else if (eqls(str, S_JSON_CAPTIVEPORTAL)) { if (!boolValid) invalid = true; else newSettings.web.captive_portal = boolVal; }
         else if (eqls(str, S_JSON_WEB_SPIFFS)) { if (!boolValid) invalid = true; else newSettings.web.use_spiffs = boolVal; }
         else if (eqls(str, S_JSON_LANG)) {
-            if (strVal.length() != 2) invalid = true;
+            if (!languageCodeSupported(strVal.c_str())) { invalid = true; errorMsg = "unsupported language code"; }
             else { strncpy(newSettings.web.lang, strVal.c_str(), 2); newSettings.web.lang[2] = '\0'; }
         }
 
@@ -947,10 +961,12 @@ void CLI::runCommand(String input) {
             return;
         }
 
+        bool sensitiveValue = eqls(str, S_JSON_PASSWORD);
+
         prnt("Set ");
         prnt(str);
         prnt(" = ");
-        prntln(strVal);
+        prntln(sensitiveValue ? String("********") : strVal);
 
         bool rebootRequired = eqls(str, S_JSON_DISPLAYINTERFACE) || eqls(str, S_JSON_WEBINTERFACE) ||
                               eqls(str, S_JSON_WEB_SPIFFS) || eqls(str, S_JSON_LANG) ||
@@ -1362,17 +1378,31 @@ void CLI::runCommand(String input) {
         bool   hidden        = settings::getAccessPointSettings().hidden;
         bool   captivePortal = settings::getWebSettings().captive_portal;
 
+        bool validArgs = true;
+
         for (int i = 1; i < list->size(); i++) {
             if (eqlsCMD(i, CLI_PATH)) {
+                if (i + 1 >= list->size()) { parameterError(list->get(i)); validArgs = false; break; }
                 i++;
                 path = list->get(i);
+
+                // The web root must stay a subdirectory; "/" would expose every
+                // root state file through the generic file handler.
+                if ((path.length() < 2) || (path.indexOf("..") >= 0) || (path.indexOf("\\") >= 0)) {
+                    parameterError(path);
+                    validArgs = false;
+                    break;
+                }
             } else if (eqlsCMD(i, CLI_SSID)) {
+                if (i + 1 >= list->size()) { parameterError(list->get(i)); validArgs = false; break; }
                 i++;
                 ssid = list->get(i);
             } else if (eqlsCMD(i, CLI_PASSWORD)) {
+                if (i + 1 >= list->size()) { parameterError(list->get(i)); validArgs = false; break; }
                 i++;
                 password = list->get(i);
             } else if (eqlsCMD(i, CLI_CHANNEL)) {
+                if (i + 1 >= list->size()) { parameterError(list->get(i)); validArgs = false; break; }
                 i++;
                 ch = list->get(i).toInt();
             } else if (eqlsCMD(i, CLI_HIDDEN)) {
@@ -1380,11 +1410,13 @@ void CLI::runCommand(String input) {
             } else if (eqlsCMD(i, CLI_CAPTIVEPORTAL)) {
                 captivePortal = true;
             } else {
-                parameterError(list->get(1));
+                parameterError(list->get(i));
+                validArgs = false;
+                break;
             }
         }
 
-        wifi::startNewAP(path, ssid, password, ch, hidden, captivePortal);
+        if (validArgs) wifi::startNewAP(path, ssid, password, ch, hidden, captivePortal);
     }
 
     // stopap

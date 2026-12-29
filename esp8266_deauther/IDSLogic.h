@@ -127,7 +127,8 @@ enum IdsAlertKind : uint8_t {
     IDS_ALERT_PROBE,
     IDS_ALERT_BEACON,
     IDS_ALERT_EVILTWIN,
-    IDS_ALERT_DEAUTH
+    IDS_ALERT_DEAUTH,
+    IDS_ALERT_KIND_COUNT
 };
 
 inline uint8_t idsHigherPriority(uint8_t a, uint8_t b) {
@@ -166,6 +167,35 @@ inline bool idsLooksLikeEvilTwin(const char* ssidA, const uint8_t macA[6], const
     if ((ssidA[0] == '\0') || (ssidB[0] == '\0')) return false;
     if (strcmp(ssidA, ssidB) != 0) return false;
     return memcmp(macA, macB, 6) != 0;
+}
+
+
+
+inline const char* idsAlertKindName(uint8_t kind) {
+    switch (kind) {
+        case IDS_ALERT_PROBE:    return "probe";
+        case IDS_ALERT_BEACON:   return "beacon";
+        case IDS_ALERT_EVILTWIN: return "evil_twin";
+        case IDS_ALERT_DEAUTH:   return "deauth";
+        default:                 return "none";
+    }
+}
+
+// Decide whether an alert should be suppressed as a repeat of the currently
+// latched alert. Flood messages include the current frame rate, so comparing
+// message strings does not work: a fluctuating rate produced a "new" alert
+// every second and inflated the alert counter. Compare the alert kind instead
+// for floods, and keep comparing full messages for distinct evil-twin pairs.
+inline bool idsShouldSuppressAlert(bool latched, uint8_t lastKind, uint8_t newKind,
+                                   const char* lastMsg, const char* newMsg,
+                                   uint32_t elapsedMs, uint32_t repeatMs) {
+    if (!latched) return false;
+    if (lastKind != newKind) return false;
+    if (newKind == IDS_ALERT_EVILTWIN) {
+        if ((lastMsg == NULL) || (newMsg == NULL)) return false;
+        if (strcmp(lastMsg, newMsg) != 0) return false;
+    }
+    return elapsedMs < repeatMs;
 }
 
 // Copy untrusted text (SSIDs etc.) into a fixed buffer so it can safely be used in

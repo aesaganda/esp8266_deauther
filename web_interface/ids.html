@@ -1,0 +1,127 @@
+<!--- This software is licensed under the MIT License: https://github.com/spacehuhntech/esp8266_deauther -->
+
+<!Doctype html>
+<html lang="en">
+
+<head>
+	<meta charset="UTF-8">
+	<meta name="viewport" content="width=device-width, initial-scale=0.8, minimal-ui">
+	<meta name="theme-color" content="#36393E">
+
+	<meta name="description" content="ESP8266 Deauther IDS">
+	<title>ESP8266 Deauther - IDS</title>
+
+	<link rel="stylesheet" type="text/css" href="style.css">
+	<script src="js/site.js"></script>
+	<script src="js/ids.js"></script>
+</head>
+
+<body onload="loadLang()">
+	<nav>
+		<ul class="menu">
+			<li><a href="scan.html" data-translate="scan">Scan</a></li>
+			<li><a href="ssids.html" data-translate="ssids">SSIDs</a></li>
+			<li><a href="attack.html" data-translate="attacks">Attack</a></li>
+			<li><a href="ids.html" data-translate="ids" class="active" aria-current="page">IDS</a></li>
+			<li><a href="settings.html" data-translate="settings">Settings</a></li>
+		</ul>
+	</nav>
+
+	<div id="status" role="status" aria-live="polite"></div>
+
+	<div class="container">
+		<div class="row">
+			<div class="col-12">
+				<h1 class="header" data-translate="ids">IDS</h1>
+
+				<p>
+					<span class="red" data-translate="info_span">INFO:</span><br>
+					<span data-translate="ids_info">Defensive intrusion detection system. Detects deauth, beacon and probe floods and evil twin / rogue access points.</span><br>
+					<span data-translate="ids_sniffing">IDS only monitors while sniffing; run a WiFi scan / packet monitor.</span>
+				</p>
+
+				<p class="ids-summary">
+					<span data-translate="ids_enabled">Enabled</span>: <strong id="idsEnabled">-</strong>
+					&nbsp;&middot;&nbsp;
+					<span data-translate="ids_alerting">Alerting</span>: <strong id="idsAlerting" aria-live="assertive">-</strong>
+					&nbsp;&middot;&nbsp;
+					<span data-translate="ids_alerts">Alerts</span>: <strong id="idsAlerts">0</strong>
+				</p>
+
+				<p>
+					<button id="idsToggle" type="button" onclick="toggleIds()" data-translate="ids_toggle">TOGGLE IDS</button>
+					<button type="button" onclick="ackIds()" data-translate="ids_ack">ACKNOWLEDGE</button>
+					<button type="button" onclick="loadIdsLog()" data-translate="ids_refresh_log">REFRESH LOG</button>
+					<button type="button" onclick="clearIds()" class="red" data-translate="ids_clear_log">CLEAR LOG</button>
+				</p>
+
+				<h2 data-translate="ids_rates">Live rates</h2>
+				<table>
+					<thead>
+						<tr>
+							<th scope="col" data-translate="ids_deauth">Deauth/s</th>
+							<th scope="col" data-translate="ids_beacon">Beacon/s</th>
+							<th scope="col" data-translate="ids_probe">Probe/s</th>
+						</tr>
+					</thead>
+					<tbody>
+						<tr>
+							<td id="idsDeauth">0</td>
+							<td id="idsBeacon">0</td>
+							<td id="idsProbe">0</td>
+						</tr>
+					</tbody>
+				</table>
+
+				<h2 data-translate="ids_last_alert">Last alert</h2>
+				<table>
+					<thead>
+						<tr>
+							<th scope="col" data-translate="ids_alert_type">Alert type</th>
+							<th scope="col" data-translate="ids_uptime">Uptime at alert</th>
+						</tr>
+					</thead>
+					<tbody>
+						<tr>
+							<td id="idsKind">-</td>
+							<td id="idsLastAt">-</td>
+						</tr>
+					</tbody>
+				</table>
+				<p id="idsLastAlert" class="ids-last" role="status" aria-live="polite">No alerts yet.</p>
+
+				<h2 data-translate="ids_alerts_by_type">Alerts by type</h2>
+				<table>
+					<thead>
+						<tr>
+							<th scope="col" data-translate="ids_deauth_alerts">Deauth flood alerts</th>
+							<th scope="col" data-translate="ids_beacon_alerts">Beacon flood alerts</th>
+							<th scope="col" data-translate="ids_probe_alerts">Probe flood alerts</th>
+							<th scope="col" data-translate="ids_evil_twin_alerts">Evil twin alerts</th>
+						</tr>
+					</thead>
+					<tbody>
+						<tr>
+							<td id="idsDeauthAlerts">0</td>
+							<td id="idsBeaconAlerts">0</td>
+							<td id="idsProbeAlerts">0</td>
+							<td id="idsEvilTwinAlerts">0</td>
+						</tr>
+					</tbody>
+				</table>
+
+				<h2 data-translate="ids_log">Alert log</h2>
+				<p data-translate="ids_log_hint">The log is stored on the device (/ids.log). Clear removes both the current and the previous log.</p>
+				<pre id="idsLog" class="ids-log" aria-live="polite">(press refresh)</pre>
+			</div>
+		</div>
+	</div>
+	<footer>
+		<span id="version">Version 2.6.1</span>
+		<br>
+		<br>
+		<a href="http://deauther.maltronics.com" target="_blank">Wiki</a> | <a href="info.html">Credits</a>
+	</footer>
+</body>
+
+</html>

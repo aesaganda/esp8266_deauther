@@ -172,6 +172,38 @@ int main() {
     assert(idsHigherPriority(IDS_ALERT_EVILTWIN, IDS_ALERT_DEAUTH) == IDS_ALERT_DEAUTH);
     assert(idsHigherPriority(IDS_ALERT_BEACON, IDS_ALERT_EVILTWIN) == IDS_ALERT_EVILTWIN);
 
+
+
+    // ---- alert kind names (used by /ids.json) ----
+    assert(strcmp(idsAlertKindName(IDS_ALERT_NONE), "none") == 0);
+    assert(strcmp(idsAlertKindName(IDS_ALERT_DEAUTH), "deauth") == 0);
+    assert(strcmp(idsAlertKindName(IDS_ALERT_BEACON), "beacon") == 0);
+    assert(strcmp(idsAlertKindName(IDS_ALERT_PROBE), "probe") == 0);
+    assert(strcmp(idsAlertKindName(IDS_ALERT_EVILTWIN), "evil_twin") == 0);
+    assert(strcmp(idsAlertKindName(255), "none") == 0);
+
+    // ---- alert deduplication ----
+    // same flood kind: suppressed while within the repeat window even when the
+    // reported frame rate (and therefore the message text) changes
+    assert(!idsShouldSuppressAlert(false, IDS_ALERT_NONE, IDS_ALERT_DEAUTH, "", "Deauth flood detected! 20 frames/s", 0, 30000));
+    assert(idsShouldSuppressAlert(true, IDS_ALERT_DEAUTH, IDS_ALERT_DEAUTH,
+                                 "Deauth flood detected! 20 frames/s", "Deauth flood detected! 21 frames/s", 1000, 30000));
+    assert(!idsShouldSuppressAlert(true, IDS_ALERT_DEAUTH, IDS_ALERT_DEAUTH,
+                                  "Deauth flood detected! 20 frames/s", "Deauth flood detected! 21 frames/s", 30000, 30000));
+    assert(!idsShouldSuppressAlert(true, IDS_ALERT_DEAUTH, IDS_ALERT_BEACON,
+                                  "Deauth flood detected!", "Beacon flood detected!", 1000, 30000));
+    // distinct evil-twin findings are separate alerts, identical ones are not
+    assert(idsShouldSuppressAlert(true, IDS_ALERT_EVILTWIN, IDS_ALERT_EVILTWIN,
+                                 "Possible evil twin: A and B", "Possible evil twin: A and B", 1000, 30000));
+    assert(!idsShouldSuppressAlert(true, IDS_ALERT_EVILTWIN, IDS_ALERT_EVILTWIN,
+                                  "Possible evil twin: A and B", "Possible evil twin: A and C", 1000, 30000));
+    assert(!idsShouldSuppressAlert(true, IDS_ALERT_EVILTWIN, IDS_ALERT_EVILTWIN,
+                                  "Possible evil twin: A and B", "Possible evil twin: A and B", 30000, 30000));
+    // missing messages must not crash / must not be treated as identical
+    assert(!idsShouldSuppressAlert(true, IDS_ALERT_EVILTWIN, IDS_ALERT_EVILTWIN, NULL, "x", 0, 30000));
+    // repeat interval 0 never suppresses
+    assert(!idsShouldSuppressAlert(true, IDS_ALERT_DEAUTH, IDS_ALERT_DEAUTH, "a", "b", 0, 0));
+
     printf("test_ids_logic: all assertions passed\n");
     return 0;
 }

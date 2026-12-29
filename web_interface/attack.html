@@ -1,7 +1,7 @@
 <!--- This software is licensed under the MIT License: https://github.com/spacehuhntech/esp8266_deauther -->
 
 <!Doctype html>
-<html>
+<html lang="en">
 
 <head>
 	<meta charset="UTF-8">
@@ -21,12 +21,13 @@
 		<ul class="menu">
 			<li><a href="scan.html" data-translate="scan">Scan</a></li>
 			<li><a href="ssids.html" data-translate="ssids">SSIDs</a></li>
-			<li><a href="attack.html" data-translate="attacks">Attack</a></li>
+			<li><a href="attack.html" data-translate="attacks" class="active" aria-current="page">Attack</a></li>
+			<li><a href="ids.html" data-translate="ids">IDS</a></li>
 			<li><a href="settings.html" data-translate="settings">Settings</a></li>
 		</ul>
 	</nav>
 
-	<div id="status"></div>
+	<div id="status" role="status" aria-live="polite"></div>
 
 	<div class="container">
 		<div class="row">
@@ -48,37 +49,6 @@
 					<button onclick="stopAll()" data-translate="stop">stop</button>
 					<button onclick="load()" data-translate="reload">reload</button>
 				</p>
-				<h2 data-translate="ids">IDS</h2>
-				<p data-translate="ids_info">
-					Defensive intrusion detection system. Detects deauth, beacon and probe floods and evil twin / rogue access points.
-				</p>
-				<p>
-					<span data-translate="ids_sniffing">IDS only monitors while sniffing; run a WiFi scan / packet monitor.</span>
-				</p>
-				<table>
-					<tr>
-						<th data-translate="ids_enabled">Enabled</th>
-						<th data-translate="ids_alerting">Alerting</th>
-						<th data-translate="ids_deauth">Deauth/s</th>
-						<th data-translate="ids_beacon">Beacon/s</th>
-						<th data-translate="ids_probe">Probe/s</th>
-						<th data-translate="ids_alerts">Alerts</th>
-					</tr>
-					<tr>
-						<td id="idsEnabled">-</td>
-						<td id="idsAlerting">-</td>
-						<td id="idsDeauth">0</td>
-						<td id="idsBeacon">0</td>
-						<td id="idsProbe">0</td>
-						<td id="idsAlerts">0</td>
-					</tr>
-				</table>
-				<p id="idsLastAlert"></p>
-				<p>
-					<button onclick="toggleIds()" data-translate="ids_toggle">TOGGLE IDS</button>
-					<button onclick="clearIds()" class="red" data-translate="ids_clear_log">CLEAR LOG</button>
-				</p>
-
 				<table>
 					<tr>
 						<th data-translate="attacks">Attacks</th>

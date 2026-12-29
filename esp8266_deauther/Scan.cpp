@@ -487,9 +487,9 @@ void Scan::save(bool force) {
         buf += String(DOUBLEQUOTES) + escape(accesspoints.getNameStr(i)) + String(DOUBLEQUOTES) + String(COMMA); // "name",
         buf += String(accesspoints.getCh(i)) + String(COMMA);                                                    // 1,
         buf += String(accesspoints.getRSSI(i)) + String(COMMA);                                                  // -30,
-        buf += String(DOUBLEQUOTES) + accesspoints.getEncStr(i) + String(DOUBLEQUOTES) + String(COMMA);          // "wpa2",
-        buf += String(DOUBLEQUOTES) + accesspoints.getMacStr(i) + String(DOUBLEQUOTES) + String(COMMA);          // "00:11:22:00:11:22",
-        buf += String(DOUBLEQUOTES) + accesspoints.getVendorStr(i) + String(DOUBLEQUOTES) + String(COMMA);       // "vendor",
+        buf += String(DOUBLEQUOTES) + escape(accesspoints.getEncStr(i)) + String(DOUBLEQUOTES) + String(COMMA);
+        buf += String(DOUBLEQUOTES) + escape(accesspoints.getMacStr(i)) + String(DOUBLEQUOTES) + String(COMMA);
+        buf += String(DOUBLEQUOTES) + escape(accesspoints.getVendorStr(i)) + String(DOUBLEQUOTES) + String(COMMA);
         buf += b2s(accesspoints.getSelected(i)) + String(CLOSE_BRACKET);                                         // false]
 
         if (i < apCount - 1) buf += String(COMMA);                                                               // ,
@@ -511,14 +511,14 @@ void Scan::save(bool force) {
     uint32_t stationCount = stations.count();
 
     for (uint32_t i = 0; i < stationCount; i++) {
-        buf += String(OPEN_BRACKET) + String(DOUBLEQUOTES) + stations.getMacStr(i) + String(DOUBLEQUOTES) +
-               String(COMMA);                                                                          // ["00:11:22:00:11:22",
-        buf += String(stations.getCh(i)) + String(COMMA);                                              // 1,
-        buf += String(DOUBLEQUOTES) + stations.getNameStr(i) + String(DOUBLEQUOTES) + String(COMMA);   // "name",
-        buf += String(DOUBLEQUOTES) + stations.getVendorStr(i) + String(DOUBLEQUOTES) + String(COMMA); // "vendor",
-        buf += String(*stations.getPkts(i)) + String(COMMA);                                           // 123,
-        buf += String(stations.getAP(i)) + String(COMMA);                                              // 0,
-        buf += String(DOUBLEQUOTES) + stations.getTimeStr(i) + String(DOUBLEQUOTES) + String(COMMA);   // "<1min",
+        buf += String(OPEN_BRACKET) + String(DOUBLEQUOTES) + escape(stations.getMacStr(i)) + String(DOUBLEQUOTES) +
+               String(COMMA);
+        buf += String(stations.getCh(i)) + String(COMMA);
+        buf += String(DOUBLEQUOTES) + escape(stations.getNameStr(i)) + String(DOUBLEQUOTES) + String(COMMA);
+        buf += String(DOUBLEQUOTES) + escape(stations.getVendorStr(i)) + String(DOUBLEQUOTES) + String(COMMA);
+        buf += String(*stations.getPkts(i)) + String(COMMA);
+        buf += String(stations.getAP(i)) + String(COMMA);
+        buf += String(DOUBLEQUOTES) + escape(stations.getTimeStr(i)) + String(DOUBLEQUOTES) + String(COMMA);
         buf += b2s(stations.getSelected(i)) + String(CLOSE_BRACKET);                                   // false]
 
         if (i < stationCount - 1) buf += String(COMMA);                                                // ,
