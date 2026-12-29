@@ -63,10 +63,12 @@ struct MenuNode {
 };
 
 struct Menu {
-    SimpleList<MenuNode>* list;
-    Menu                * parentMenu;
-    uint8_t               selected;
-    std::function<void()> build; // function that is executed when button is clicked
+    SimpleList<MenuNode>* list = NULL;
+    Menu                * parentMenu = NULL;
+    uint8_t               selected = 0;
+    std::function<void()> build;   // function that builds the menu nodes
+    bool                  built    = false;
+    bool                  dynamic  = false; // dynamic menus are rebuilt on every open (lists, confirmation)
 };
 
 enum class DISPLAY_MODE { OFF,
@@ -77,6 +79,7 @@ enum class DISPLAY_MODE { OFF,
                           INTRO,
                           CLOCK,
                           CLOCK_DISPLAY,
+                          IDS,
                           RESETTING };
 
 class DisplayUI {
@@ -101,15 +104,21 @@ class DisplayUI {
 #endif /* if defined(SSD1306_I2C) */
 
         const uint8_t maxLen           = 18;
+#if DISPLAY_HEIGHT >= 64
         const uint8_t lineHeight       = 12;
+        const uint8_t menuRows         = 5;
+#else
+        const uint8_t lineHeight       = 10;
+        const uint8_t menuRows         = 3;
+#endif
         const uint8_t buttonDelay      = 250;
         const uint8_t drawInterval     = 100; // 100ms = 10 FPS
         const uint16_t scrollSpeed     = 500; // time interval in ms
         const uint16_t screenIntroTime = 2500;
         const uint16_t screenWidth     = 128;
-        const uint16_t sreenHeight     = 64;
+        const uint16_t sreenHeight     = DISPLAY_HEIGHT;
 
-        void configInit();
+        bool configInit();
         void configOn();
         void configOff();
         void updatePrefix();
@@ -149,14 +158,16 @@ class DisplayUI {
         bool probeSelected  = false;
 
         // menus
-        Menu* currentMenu;
+        Menu* currentMenu = NULL;
 
         Menu mainMenu;
 
         Menu scanMenu;
         Menu showMenu;
         Menu attackMenu;
+        Menu idsMenu;
         Menu clockMenu;
+        Menu confirmMenu;
 
         Menu apListMenu;
         Menu stationListMenu;
@@ -179,7 +190,14 @@ class DisplayUI {
         void drawLoadingScan();
         void drawPacketMonitor();
         void drawIntro();
+        void drawIDS();
+        void drawAlert();
         void drawResetting();
+
+        Menu*                 confirmReturn = NULL;
+        String                confirmText;
+        std::function<void()> confirmAction;
+        void askConfirm(Menu* returnMenu, const String& question, std::function<void()> action);
         void clearMenu(Menu* menu);
 
         // menu functions
@@ -197,9 +215,10 @@ class DisplayUI {
         void drawClock();
         void setTime(int h, int m, int s);
 
-        int clockHour   = 6;
-        int clockMinute = 0;
-        int clockSecond = 0;
+        int  clockHour    = 6;
+        int  clockMinute  = 0;
+        int  clockSecond  = 0;
+        bool clockSetHour = true; // in CLOCK set mode: true = edit hours, false = edit minutes
 
         uint32_t clockTime = 0;
 

@@ -5,6 +5,7 @@
 #include <LittleFS.h>
 #include "settings.h"
 #include "wifi.h"
+#include "TimeUtil.h"
 
 /*
    Shitty code used less resources so I will keep this clusterfuck as it is,
@@ -41,14 +42,32 @@ void CLI::disable() {
 }
 
 void CLI::update() {
-    // when serial available, read input
-    if (Serial.available() > 0) {
-        String input = Serial.readStringUntil('\n');
-        exec(input);
+    // clear the non-blocking delay timer once it expired
+    if (delayed && (millis() - delayStartTime > delayTime)) {
+        delayed = false;
+        prntln(CLI_RESUMED);
+    }
+
+    // non-blocking serial line reader (never call readStringUntil here: it blocks loop for up to 1s)
+    if (enabled && (Serial.available() > 0)) {
+        while (Serial.available() > 0) {
+            char c = (char)Serial.read();
+
+            if (c == '\r') continue;
+
+            if (c == '\n') {
+                String input = serialBuffer;
+                serialBuffer = String();
+                if (input.length() > 0) exec(input);
+                break;
+            }
+
+            if (serialBuffer.length() < 512) serialBuffer += c;
+        }
     }
 
     // when queue is not empty, delay is off and no scan is active, run it
-    else if ((queue->size() > 0) && !delayed && !scan.isScanning() && !attack.isRunning()) {
+    if ((queue->size() > 0) && !delayed && !scan.isScanning() && !attack.isRunning()) {
         String s = queue->shift();
         exec(s);
     }
@@ -56,6 +75,7 @@ void CLI::update() {
 
 void CLI::stop() {
     queue->clear();
+    delayed = false;
     prntln(CLI_STOPPED_SCRIPT);
 }
 
@@ -139,14 +159,7 @@ int CLI::toInt(String str) {
 }
 
 uint32_t CLI::getTime(String time) {
-    int value = time.toInt();
-
-    if (value < 0) value = -value;
-
-    if (time.substring(time.length() - 1).equalsIgnoreCase(String(S))) value *= 1000;
-    else if (time.substring(time.length() - 3).equalsIgnoreCase(str(STR_MIN)) ||
-             (time.charAt(time.length() - 1) == M)) value *= 60000;
-    return value;
+    return parseTimeMs(time.c_str());
 }
 
 bool CLI::eqlsCMD(int i, const char* keyword) {
@@ -159,7 +172,7 @@ void CLI::runLine(String input) {
     for (int i = 0; i < input.length(); i++) {
         // when 2 semicolons in a row without a backslash escaping the first
         if ((input.charAt(i) == SEMICOLON) && (input.charAt(i + 1) == SEMICOLON) &&
-            (input.charAt(i - 1) != BACKSLASH)) {
+            ((i == 0) || (input.charAt(i - 1) != BACKSLASH))) {
             runCommand(tmp);
             tmp = String();
             i++;
@@ -168,7 +181,8 @@ void CLI::runLine(String input) {
         }
     }
 
-    tmp.replace(BACKSLASH + SEMICOLON + SEMICOLON, SEMICOLON + SEMICOLON);
+    tmp.replace(String(BACKSLASH) + String(SEMICOLON) + String(SEMICOLON),
+                String(SEMICOLON) + String(SEMICOLON));
 
     if (tmp.length() > 0) runCommand(tmp);
 }
@@ -244,6 +258,7 @@ void CLI::runCommand(String input) {
 
         prntln(CLI_HELP_HELP);
         prntln(CLI_HELP_SCAN);
+        prntln(CLI_HELP_IDS);
         prntln(CLI_HELP_SHOW);
         prntln(CLI_HELP_SELECT);
         prntln(CLI_HELP_DESELECT);
@@ -308,18 +323,27 @@ void CLI::runCommand(String input) {
             else if (eqlsCMD(i, CLI_ALL)) scanMode = SCAN_MODE_ALL;
             else if (eqlsCMD(i, CLI_WIFI)) scanMode = SCAN_MODE_SNIFFER;
             else if (eqlsCMD(i, CLI_TIME)) {
+                if (i + 1 >= list->size()) { parameterError(list->get(i)); break; }
                 i++;
                 time = getTime(list->get(i));
             } else if (eqlsCMD(i, CLI_CONTINUE)) {
+                if (i + 1 >= list->size()) { parameterError(list->get(i)); break; }
                 i++;
                 nextmode     = scanMode;
                 continueTime = getTime(list->get(i));
             } else if (eqlsCMD(i, CLI_CHANNEL)) {
+                if (i + 1 >= list->size()) { parameterError(list->get(i)); break; }
                 i++;
 
                 if (!eqlsCMD(i, CLI_ALL)) {
-                    channelHop = false;
-                    channel    = list->get(i).toInt();
+                    int ch = list->get(i).toInt();
+
+                    if ((ch < 1) || (ch > 14)) {
+                        parameterError(list->get(i));
+                    } else {
+                        channelHop = false;
+                        channel    = (uint8_t)ch;
+                    }
                 }
             } else {
                 parameterError(list->get(i));
@@ -327,6 +351,33 @@ void CLI::runCommand(String input) {
         }
 
         scan.start(scanMode, time, nextmode, continueTime, channelHop, channel);
+    }
+
+    // ===== IDS ===== //
+    // ids [<on/off/status/log/clear>]
+    else if (eqlsCMD(0, CLI_IDS)) {
+        if ((list->size() == 1) || eqlsCMD(1, CLI_STATUS)) {
+            ids.printStatus();
+        } else if (eqlsCMD(1, CLI_ON) || eqlsCMD(1, CLI_OFF)) {
+            bool enabled = eqlsCMD(1, CLI_ON);
+            ids.setEnabled(enabled);
+
+            ids_settings_t idsSettings = settings::getIDSettings();
+            idsSettings.enabled        = enabled;
+            settings::setIDSettings(idsSettings);
+            settings::save();
+
+            ids.printStatus();
+        } else if (eqlsCMD(1, CLI_ACK)) {
+            ids.acknowledge();
+        } else if (eqlsCMD(1, CLI_LOG)) {
+            readFileToSerial(String(IDS_LOG_PATH), false);
+        } else if (eqlsCMD(1, CLI_CLEAR)) {
+            ids.clearLog();
+            prntln(CLI_IDS_LOG_CLEARED);
+        } else {
+            parameterError(list->get(1));
+        }
     }
 
     // ===== SHOW ===== //
@@ -421,8 +472,13 @@ void CLI::runCommand(String input) {
             int    i      = 3;
 
             if (eqlsCMD(2, CLI_AP)) {
-                ssid = accesspoints.getSSID(list->get(3).toInt());
-                wpa2 = accesspoints.getEncStr(list->get(3).toInt()) != " - ";
+                if (list->size() < 4) {
+                    parameterError(list->get(2));
+                    return;
+                }
+                int apID = list->get(3).toInt();
+                ssid = accesspoints.getSSID(apID);
+                wpa2 = accesspoints.getEncStr(apID) != " - ";
                 i    = 4;
             }
 
@@ -430,6 +486,7 @@ void CLI::runCommand(String input) {
                 if (eqlsCMD(i, CLI_WPA2)) wpa2 = true;
                 else if (eqlsCMD(i, CLI_FORCE)) force = true;
                 else if (eqlsCMD(i, CLI_CLONES)) {
+                    if (i + 1 >= list->size()) { parameterError(list->get(i)); break; }
                     clones = list->get(i + 1).toInt();
                     i++;
                 } else parameterError(list->get(i));
@@ -552,7 +609,20 @@ void CLI::runCommand(String input) {
     // ===== RANDOM ===== //
     // enable random <interval>
     else if (eqlsCMD(0, CLI_ENABLE) && eqlsCMD(1, CLI_RANDOM) && (list->size() == 3)) {
-        ssids.enableRandom(getTime(list->get(2)));
+        String arg = list->get(2);
+        arg.toLowerCase();
+
+        // documented unit is seconds; also accept explicit time suffixes (10s, 500ms, 1m)
+        uint32_t intervalSec;
+
+        if (arg.endsWith("ms") || arg.endsWith("s") || arg.endsWith("m") || arg.endsWith("min")) {
+            intervalSec = getTime(list->get(2)) / 1000;
+        } else {
+            intervalSec = strtoul(list->get(2).c_str(), NULL, 10);
+        }
+
+        if (intervalSec < 1) intervalSec = 1;
+        ssids.enableRandom(intervalSec);
     }
 
     // disable random
@@ -667,6 +737,7 @@ void CLI::runCommand(String input) {
             else if (eqlsCMD(i, CLI_PROBE)) probe = true;
             else if (eqlsCMD(i, CLI_NOOUTPUT)) output = false;
             else if (eqlsCMD(i, CLI_TIMEOUT)) {
+                if (i + 1 >= list->size()) { parameterError(list->get(i)); break; }
                 timeout = getTime(list->get(i + 1));
                 i++;
             }
@@ -678,7 +749,10 @@ void CLI::runCommand(String input) {
 
     // ===== GET/SET ===== //
     // get <setting>
-    else if (eqlsCMD(0, CLI_GET) /*&& (list->size() == 2)*/) {
+    else if (eqlsCMD(0, CLI_GET) && (list->size() != 2)) {
+        prntln(CLI_HELP_GET);
+    }
+    else if (eqlsCMD(0, CLI_GET)) {
         String _tmp     = list->get(1);
         const char* str = _tmp.c_str();
 
@@ -695,7 +769,7 @@ void CLI::runCommand(String input) {
         else if (eqls(str, S_JSON_ATTACKTIMEOUT)) prntln(settings::getAttackSettings().timeout);
         else if (eqls(str, S_JSON_DEAUTHSPERTARGET)) prntln(settings::getAttackSettings().deauths_per_target);
         else if (eqls(str, S_JSON_DEAUTHREASON)) prntln(settings::getAttackSettings().deauth_reason);
-        else if (eqls(str, S_JSON_BEACONINTERVAL)) prntln((bool)settings::getAttackSettings().beacon_interval);
+        else if (eqls(str, S_JSON_BEACONINTERVAL)) prntln(settings::getAttackSettings().beacon_interval == INTERVAL_1S);
         else if (eqls(str, S_JSON_PROBESPERSSID)) prntln(settings::getAttackSettings().probe_frames_per_ssid);
 
         // WiFi
@@ -730,6 +804,12 @@ void CLI::runCommand(String input) {
         else if (eqls(str, S_JSON_DISPLAYINTERFACE)) prntln(settings::getDisplaySettings().enabled);
         else if (eqls(str, S_JSON_DISPLAY_TIMEOUT)) prntln(settings::getDisplaySettings().timeout);
 
+        // IDS
+        else if (eqls(str, S_JSON_IDSENABLED)) prntln(settings::getIDSettings().enabled);
+        else if (eqls(str, S_JSON_IDS_DEAUTH_THRESHOLD)) prntln(settings::getIDSettings().deauth_threshold);
+        else if (eqls(str, S_JSON_IDS_BEACON_THRESHOLD)) prntln(settings::getIDSettings().beacon_threshold);
+        else if (eqls(str, S_JSON_IDS_PROBE_THRESHOLD)) prntln(settings::getIDSettings().probe_threshold);
+
         else {
             prnt(_tmp);
             prntln(" setting not found");
@@ -737,7 +817,10 @@ void CLI::runCommand(String input) {
     }
 
     // set <setting> <value>
-    else if (eqlsCMD(0, CLI_SET) && (list->size() == 3)) {
+    else if (eqlsCMD(0, CLI_SET) && (list->size() != 3)) {
+        prntln(CLI_HELP_SET);
+    }
+    else if (eqlsCMD(0, CLI_SET)) {
         String _tmp     = list->get(1);
         const char* str = _tmp.c_str();
 
@@ -746,61 +829,121 @@ void CLI::runCommand(String input) {
         int      intVal      = strVal.toInt();
         uint32_t unsignedVal = intVal < 0 ? 0 : (uint32_t)intVal;
 
+        bool boolValid = eqls(strVal, STR_TRUE) || eqls(strVal, STR_FALSE) || eqls(strVal, CLI_ON) ||
+                         eqls(strVal, CLI_OFF) || (strVal == "1") || (strVal == "0") ||
+                         eqls(strVal, "yes") || eqls(strVal, "no");
+
+        bool        invalid  = false;
+        const char* errorMsg = "invalid value";
+
         settings_t newSettings = settings::getAllSettings();
 
         // Autosave
-        if (eqls(str, S_JSON_AUTOSAVE)) newSettings.autosave.enabled = boolVal;
-        else if (eqls(str, S_JSON_AUTOSAVETIME)) newSettings.autosave.time = unsignedVal;
+        if (eqls(str, S_JSON_AUTOSAVE)) { if (!boolValid) invalid = true; else newSettings.autosave.enabled = boolVal; }
+        else if (eqls(str, S_JSON_AUTOSAVETIME)) {
+            if (!isInt(strVal) || (unsignedVal < 1000)) invalid = true;
+            else newSettings.autosave.time = unsignedVal;
+        }
 
         // Attack
-        else if (eqls(str, S_JSON_BEACONCHANNEL)) newSettings.attack.attack_all_ch = boolVal;
-        else if (eqls(str, S_JSON_RANDOMTX)) newSettings.attack.random_tx = boolVal;
-        else if (eqls(str, S_JSON_ATTACKTIMEOUT)) newSettings.attack.timeout = unsignedVal;
-        else if (eqls(str, S_JSON_DEAUTHSPERTARGET)) newSettings.attack.deauths_per_target = unsignedVal;
-        else if (eqls(str, S_JSON_DEAUTHREASON)) newSettings.attack.deauth_reason = unsignedVal;
-        else if (eqls(str, S_JSON_BEACONINTERVAL)) newSettings.attack.beacon_interval = (beacon_interval_t)boolVal;
-        else if (eqls(str, S_JSON_PROBESPERSSID)) newSettings.attack.probe_frames_per_ssid = unsignedVal;
+        else if (eqls(str, S_JSON_BEACONCHANNEL)) { if (!boolValid) invalid = true; else newSettings.attack.attack_all_ch = boolVal; }
+        else if (eqls(str, S_JSON_RANDOMTX)) { if (!boolValid) invalid = true; else newSettings.attack.random_tx = boolVal; }
+        else if (eqls(str, S_JSON_ATTACKTIMEOUT)) {
+            if (!isInt(strVal) || (unsignedVal > 2592000UL)) invalid = true;
+            else newSettings.attack.timeout = unsignedVal;
+        }
+        else if (eqls(str, S_JSON_DEAUTHSPERTARGET)) {
+            if (!isInt(strVal) || (unsignedVal < 1) || (unsignedVal > 255)) { invalid = true; errorMsg = "must be 1..255"; }
+            else newSettings.attack.deauths_per_target = unsignedVal;
+        }
+        else if (eqls(str, S_JSON_DEAUTHREASON)) {
+            if (!isInt(strVal) || (unsignedVal > 255)) { invalid = true; errorMsg = "must be 0..255"; }
+            else newSettings.attack.deauth_reason = unsignedVal;
+        }
+        else if (eqls(str, S_JSON_BEACONINTERVAL)) {
+            if (!boolValid) invalid = true;
+            else newSettings.attack.beacon_interval = boolVal ? INTERVAL_1S : INTERVAL_100MS;
+        }
+        else if (eqls(str, S_JSON_PROBESPERSSID)) {
+            if (!isInt(strVal) || (unsignedVal > 255)) { invalid = true; errorMsg = "must be 0..255"; }
+            else newSettings.attack.probe_frames_per_ssid = unsignedVal;
+        }
 
         // WiFi
-        else if (eqls(str, S_JSON_CHANNEL)) newSettings.wifi.channel = unsignedVal;
-        else if (eqls(str, S_JSON_MACST)) strToMac(strVal, newSettings.wifi.mac_st);
-        else if (eqls(str, S_JSON_MACAP)) strToMac(strVal, newSettings.wifi.mac_ap);
+        else if (eqls(str, S_JSON_CHANNEL)) {
+            if (!isInt(strVal) || (unsignedVal < 1) || (unsignedVal > 14)) { invalid = true; errorMsg = "channel must be 1..14"; }
+            else newSettings.wifi.channel = unsignedVal;
+        }
+        else if (eqls(str, S_JSON_MACST)) { if (!strToMac(strVal, newSettings.wifi.mac_st)) invalid = true; }
+        else if (eqls(str, S_JSON_MACAP)) { if (!strToMac(strVal, newSettings.wifi.mac_ap)) invalid = true; }
 
         // Sniffer
-        else if (eqls(str, S_JSON_CHTIME)) newSettings.sniffer.channel_time = unsignedVal;
-        else if (eqls(str, S_JSON_MIN_DEAUTHS)) newSettings.sniffer.min_deauth_frames = unsignedVal;
+        else if (eqls(str, S_JSON_CHTIME)) {
+            if (!isInt(strVal) || (unsignedVal < 10) || (unsignedVal > 60000)) { invalid = true; errorMsg = "must be 10..60000 ms"; }
+            else newSettings.sniffer.channel_time = unsignedVal;
+        }
+        else if (eqls(str, S_JSON_MIN_DEAUTHS)) {
+            if (!isInt(strVal) || (unsignedVal > 10000)) invalid = true;
+            else newSettings.sniffer.min_deauth_frames = unsignedVal;
+        }
 
         // AP
         else if (eqls(str, S_JSON_SSID)) {
-            strncpy(newSettings.ap.ssid, strVal.c_str(), 32); newSettings.ap.ssid[32] = '\0';
+            if ((strVal.length() < 1) || (strVal.length() > 32)) { invalid = true; errorMsg = "SSID must be 1..32 characters"; }
+            else { strncpy(newSettings.ap.ssid, strVal.c_str(), 32); newSettings.ap.ssid[32] = '\0'; }
         } else if (eqls(str, S_JSON_PASSWORD)) {
-            strncpy(newSettings.ap.password, strVal.c_str(), 64); newSettings.ap.password[64] = '\0';
+            if ((strVal.length() < 8) || (strVal.length() > 64)) { invalid = true; errorMsg = "password must be 8..64 characters"; }
+            else { strncpy(newSettings.ap.password, strVal.c_str(), 64); newSettings.ap.password[64] = '\0'; }
         }
-        else if (eqls(str, S_JSON_HIDDEN)) newSettings.ap.hidden = boolVal;
-        else if (eqls(str, S_JSON_IP)) strToIP(strVal, newSettings.ap.ip);
+        else if (eqls(str, S_JSON_HIDDEN)) { if (!boolValid) invalid = true; else newSettings.ap.hidden = boolVal; }
+        else if (eqls(str, S_JSON_IP)) { if (!strToIP(strVal, newSettings.ap.ip)) invalid = true; }
 
         // Web
-        else if (eqls(str, S_JSON_WEBINTERFACE)) newSettings.web.enabled = boolVal;
-        else if (eqls(str, S_JSON_CAPTIVEPORTAL)) newSettings.web.captive_portal = boolVal;
-        else if (eqls(str, S_JSON_WEB_SPIFFS)) newSettings.web.use_spiffs = boolVal;
+        else if (eqls(str, S_JSON_WEBINTERFACE)) { if (!boolValid) invalid = true; else newSettings.web.enabled = boolVal; }
+        else if (eqls(str, S_JSON_CAPTIVEPORTAL)) { if (!boolValid) invalid = true; else newSettings.web.captive_portal = boolVal; }
+        else if (eqls(str, S_JSON_WEB_SPIFFS)) { if (!boolValid) invalid = true; else newSettings.web.use_spiffs = boolVal; }
         else if (eqls(str, S_JSON_LANG)) {
-            strncpy(newSettings.web.lang, strVal.c_str(), 2); newSettings.web.lang[2] = '\0';
+            if (strVal.length() != 2) invalid = true;
+            else { strncpy(newSettings.web.lang, strVal.c_str(), 2); newSettings.web.lang[2] = '\0'; }
         }
 
         // CLI
-        else if (eqls(str, S_JSON_SERIALINTERFACE)) newSettings.cli.enabled = boolVal;
-        else if (eqls(str, S_JSON_SERIAL_ECHO)) newSettings.cli.serial_echo = boolVal;
+        else if (eqls(str, S_JSON_SERIALINTERFACE)) { if (!boolValid) invalid = true; else newSettings.cli.enabled = boolVal; }
+        else if (eqls(str, S_JSON_SERIAL_ECHO)) { if (!boolValid) invalid = true; else newSettings.cli.serial_echo = boolVal; }
 
         // LED
-        else if (eqls(str, S_JSON_LEDENABLED)) newSettings.led.enabled = boolVal;
+        else if (eqls(str, S_JSON_LEDENABLED)) { if (!boolValid) invalid = true; else newSettings.led.enabled = boolVal; }
 
         // Display
-        else if (eqls(str, S_JSON_DISPLAYINTERFACE)) newSettings.display.enabled = boolVal;
-        else if (eqls(str, S_JSON_DISPLAY_TIMEOUT)) newSettings.display.timeout = unsignedVal;
+        else if (eqls(str, S_JSON_DISPLAYINTERFACE)) { if (!boolValid) invalid = true; else newSettings.display.enabled = boolVal; }
+        else if (eqls(str, S_JSON_DISPLAY_TIMEOUT)) {
+            if (!isInt(strVal) || (unsignedVal > 604800UL)) invalid = true;
+            else newSettings.display.timeout = unsignedVal;
+        }
+
+        // IDS
+        else if (eqls(str, S_JSON_IDSENABLED)) { if (!boolValid) invalid = true; else newSettings.ids.enabled = boolVal; }
+        else if (eqls(str, S_JSON_IDS_DEAUTH_THRESHOLD)) {
+            if (!isInt(strVal) || (unsignedVal > 65535)) { invalid = true; errorMsg = "must be 0..65535"; }
+            else newSettings.ids.deauth_threshold = unsignedVal;
+        }
+        else if (eqls(str, S_JSON_IDS_BEACON_THRESHOLD)) {
+            if (!isInt(strVal) || (unsignedVal > 65535)) { invalid = true; errorMsg = "must be 0..65535"; }
+            else newSettings.ids.beacon_threshold = unsignedVal;
+        }
+        else if (eqls(str, S_JSON_IDS_PROBE_THRESHOLD)) {
+            if (!isInt(strVal) || (unsignedVal > 65535)) { invalid = true; errorMsg = "must be 0..65535"; }
+            else newSettings.ids.probe_threshold = unsignedVal;
+        }
 
         else {
             prnt(str);
             prntln(" not found");
+            return;
+        }
+
+        if (invalid) {
+            error(String(str) + ": " + String(errorMsg));
             return;
         }
 
@@ -809,7 +952,23 @@ void CLI::runCommand(String input) {
         prnt(" = ");
         prntln(strVal);
 
+        bool rebootRequired = eqls(str, S_JSON_DISPLAYINTERFACE) || eqls(str, S_JSON_WEBINTERFACE) ||
+                              eqls(str, S_JSON_WEB_SPIFFS) || eqls(str, S_JSON_LANG) ||
+                              eqls(str, S_JSON_SERIALINTERFACE) || eqls(str, S_JSON_SSID) ||
+                              eqls(str, S_JSON_PASSWORD) || eqls(str, S_JSON_HIDDEN) ||
+                              eqls(str, S_JSON_IP) || eqls(str, S_JSON_CHANNEL) ||
+                              eqls(str, S_JSON_MACST) || eqls(str, S_JSON_MACAP);
+
+        if (rebootRequired) prntln(CLI_REBOOT_REQUIRED);
+
         settings::setAllSettings(newSettings);
+
+        if (eqls(str, S_JSON_IDSENABLED)) ids.setEnabled(boolVal);
+        else if (eqls(str, S_JSON_IDS_DEAUTH_THRESHOLD) || eqls(str, S_JSON_IDS_BEACON_THRESHOLD) ||
+                 eqls(str, S_JSON_IDS_PROBE_THRESHOLD)) {
+            ids_settings_t s = settings::getIDSettings();
+            ids.setThresholds(s.deauth_threshold, s.beacon_threshold, s.probe_threshold);
+        }
     }
 
     // ====== CHICKEN ===== //
@@ -884,6 +1043,11 @@ void CLI::runCommand(String input) {
     // reset
     else if (eqlsCMD(0, CLI_RESET)) {
         settings::reset();
+        {
+            ids_settings_t s = settings::getIDSettings();
+            ids.setEnabled(s.enabled);
+            ids.setThresholds(s.deauth_threshold, s.beacon_threshold, s.probe_threshold);
+        }
     }
 
     // ===== CLEAR ===== //
@@ -1101,36 +1265,17 @@ void CLI::runCommand(String input) {
     // led <#rrggbb> [<brightness>]
     else if ((list->size() == 2) &&
              eqlsCMD(0, CLI_LED) && (list->get(1).charAt(0) == HASHSIGN)) {
-        uint8_t c[3];
-        strToColor(list->get(1), c);
-
-        led::setColor(c[0], c[1], c[2]);
+        uint8_t c[3] = { 0, 0, 0 };
+        if (strToColor(list->get(1), c)) led::setColor(c[0], c[1], c[2]);
     }
 
     // ===== DELAY ===== //
+    // non-blocking: queues following commands until the delay elapses so display/reset/web keep running
     else if ((list->size() == 2) && eqlsCMD(0, CLI_DELAY)) {
-        uint32_t endTime = currentTime + getTime(list->get(1));
+        uint32_t delayMs = getTime(list->get(1));
 
-        while (currentTime < endTime) {
-            // ------- loop function ----- //
-            currentTime = millis();
-
-            wifi::update();  // manage access point
-            scan.update();   // run scan
-            attack.update(); // run attacks
-            ssids.update();  // run random mode, if enabled
-            led::update();   // update LED color
-
-            // auto-save
-            if (settings::getAutosaveSettings().enabled && (currentTime - autosaveTime > settings::getAutosaveSettings().time)) {
-                autosaveTime = currentTime;
-                names.save(false);
-                ssids.save(false);
-                settings::save(false);
-            }
-            // ------- loop function end ----- //
-            yield();
-        }
+        if (delayMs == 0) parameterError(list->get(1));
+        else enableDelay(delayMs);
     }
 
     // ===== DRAW ===== //

@@ -68,7 +68,7 @@ namespace led {
         }
 
         strip.show();
-#elif defined(LED_MY9291)
+#elif defined(LED_MY92)
         myled.setChannel(LED_MY92_CH_R, r);
         myled.setChannel(LED_MY92_CH_G, g);
         myled.setChannel(LED_MY92_CH_B, b);
@@ -90,7 +90,7 @@ namespace led {
         strip.begin();
         strip.setBrightness(LED_MODE_BRIGHTNESS);
         strip.show();
-#elif defined(LED_MY9291)
+#elif defined(LED_MY92)
         myled.setChannel(LED_MY92_CH_R, 0);
         myled.setChannel(LED_MY92_CH_G, 0);
         myled.setChannel(LED_MY92_CH_B, 0);
@@ -103,7 +103,10 @@ namespace led {
     void update() {
         if (!settings::getLEDSettings().enabled) {
             setMode(OFF);
-        } else if (scan.isScanning() && (scan.deauths < settings::getSnifferSettings().min_deauth_frames)) {
+        } else if (ids.isAlerting() || (scan.isScanning() &&
+                                        (scan.deauths >= settings::getSnifferSettings().min_deauth_frames))) {
+            setMode(ALERT);
+        } else if (scan.isScanning()) {
             setMode(SCAN);
         } else if (attack.isRunning()) {
             setMode(ATTACK);
@@ -128,6 +131,9 @@ namespace led {
                     break;
                 case IDLE:
                     setColor(LED_MODE_IDLE);
+                    break;
+                case ALERT:
+                    setColor(LED_MODE_ALERT);
                     break;
             }
         }

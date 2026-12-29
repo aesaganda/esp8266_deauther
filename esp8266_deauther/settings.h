@@ -87,6 +87,18 @@ typedef struct display_settings_t {
     uint32_t timeout;
 } display_settings_t;
 
+// ===== IDS ===== //
+#define IDS_SETTINGS_MAGIC     0xA6
+#define IDS_SETTINGS_MAGIC_V1  0xA5 // enabled only, no thresholds
+
+typedef struct ids_settings_t {
+    bool     enabled;
+    uint8_t  magic; // determines whether this field was written by new firmware (migration marker)
+    uint16_t deauth_threshold;
+    uint16_t beacon_threshold;
+    uint16_t probe_threshold;
+} ids_settings_t;
+
 // ===== SETTINGS ===== //
 typedef struct settings_t {
     uint32_t                magic_num;
@@ -100,7 +112,13 @@ typedef struct settings_t {
     cli_settings_t          cli;
     led_settings_t          led;
     display_settings_t      display;
+    ids_settings_t          ids;
+    uint32_t                crc; // CRC32 of all fields before this one (integrity check)
 } settings_t;
+
+// EEPROM layout guard: settings live at SETTINGS_ADDR (100) inside the 4095 byte EEPROM area.
+// Keep a safe margin so adding fields can never overlap the end of EEPROM.
+static_assert(sizeof(settings_t) <= 1024, "settings_t too large for the reserved EEPROM area");
 
 namespace settings {
     void load();
@@ -120,6 +138,7 @@ namespace settings {
     const cli_settings_t& getCLISettings();
     const led_settings_t& getLEDSettings();
     const display_settings_t& getDisplaySettings();
+    const ids_settings_t& getIDSettings();
 
     void setAllSettings(settings_t& settings);
     void setAutosaveSettings(const autosave_settings_t& autosave);
@@ -131,4 +150,5 @@ namespace settings {
     void setCLISettings(const cli_settings_t& cli);
     void setLEDSettings(const led_settings_t& led);
     void setDisplaySettings(const display_settings_t& display);
+    void setIDSettings(const ids_settings_t& ids);
 }

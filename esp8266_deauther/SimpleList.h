@@ -70,6 +70,12 @@ class SimpleList {
 
         virtual SimpleListNode<T>* getNode(int index);
         virtual int binSearch(T obj, int lowerEnd, int upperEnd);
+
+        void invalidateCache() {
+            lastNodeGot  = NULL;
+            lastIndexGot = -1;
+            isCached     = false;
+        }
 };
 
 template<typename T>
@@ -138,6 +144,8 @@ void SimpleList<T>::add(T obj) {
     // create new node
     SimpleListNode<T>* newNode = new SimpleListNode<T>();
 
+    if (!newNode) return;
+
     newNode->data = obj;
 
     if (!listBegin) listBegin = newNode;
@@ -149,6 +157,7 @@ void SimpleList<T>::add(T obj) {
         listEnd = newNode;
     }
 
+    invalidateCache();
     listSize++;
     sorted = false;
 }
@@ -161,18 +170,25 @@ void SimpleList<T>::add(int index, T obj) {
 
     SimpleListNode<T>* newNode = new SimpleListNode<T>();
 
+    if (!newNode) return;
+
     newNode->data = obj;
 
     if (index == 0) {
         newNode->next = listBegin;
         listBegin     = newNode;
+        if (!listEnd) listEnd = newNode;
     } else {
         SimpleListNode<T>* nodePrev = getNode(index - 1);
+        if (!nodePrev) {
+            delete newNode;
+            return;
+        }
         newNode->next  = nodePrev->next;
         nodePrev->next = newNode;
     }
 
-    isCached = false;
+    invalidateCache();
 
     listSize++;
     sorted = false;
@@ -189,6 +205,8 @@ void SimpleList<T>::insert(T obj) {
 
     // create new node
     SimpleListNode<T>* newNode = new SimpleListNode<T>();
+
+    if (!newNode) return;
 
     newNode->data = obj;
 
@@ -227,20 +245,25 @@ void SimpleList<T>::insert(T obj) {
         }
     }
 
+    invalidateCache();
     listSize++;
 }
 
 template<typename T>
 void SimpleList<T>::replace(int index, T obj) {
     if ((index >= 0) && (index < listSize)) {
-        getNode(index)->data = obj;
+        SimpleListNode<T>* node = getNode(index);
+        if (!node) return;
+
+        node->data = obj;
+        sorted     = false;
     }
 }
 
 template<typename T>
 void SimpleList<T>::swap(int x, int y) {
-    // only continue when the index numbers are unequal and at least 0
-    if ((x != y) && (x >= 0) && (y >= 0)) {
+    // only continue when the index numbers are unequal and in range
+    if ((x != y) && (x >= 0) && (y >= 0) && (x < listSize) && (y < listSize)) {
         if (x > y) { // the first index should be smaller than the second. If not, swap them!
             int h = x;
             x = y;
@@ -251,9 +274,12 @@ void SimpleList<T>::swap(int x, int y) {
         if (sizeof(T) < 24) {
             SimpleListNode<T>* nodeA = getNode(x);
             SimpleListNode<T>* nodeB = getNode(y);
-            T h                      = nodeA->data;
-            nodeA->data = nodeB->data;
-            nodeB->data = h;
+
+            if (nodeA && nodeB) {
+                T h = nodeA->data;
+                nodeA->data = nodeB->data;
+                nodeB->data = h;
+            }
         }
 
         // otherwise change the pointers
@@ -266,6 +292,8 @@ void SimpleList<T>::swap(int x, int y) {
             SimpleListNode<T>* nodeG = y - 1 == x ? nodeB : getNode(y - 1); // y.prev
             SimpleListNode<T>* nodeH = getNode(y);                          // y
             SimpleListNode<T>* nodeI = getNode(y + 1);                      // y.next
+
+            if (!nodeB || !nodeH) return;
 
             // a -> h -> i      b -> c -> ... -> g -> h -> i
             if (nodeA) nodeA->next = nodeH;
@@ -283,8 +311,11 @@ void SimpleList<T>::swap(int x, int y) {
 
             // a -> h -> c -> ... -> g -> b -> i
             if (nodeG != nodeB) // when more than 1 nodes between b and h exist
-                nodeG->next = nodeB;
+                if (nodeG) nodeG->next = nodeB;
         }
+
+        invalidateCache();
+        sorted = false;
     }
 }
 
@@ -306,7 +337,7 @@ void SimpleList<T>::remove(int index) {
 
     delete nodeToDelete;
 
-    isCached = false;
+    invalidateCache();
 
     listSize--;
 }
@@ -362,7 +393,7 @@ template<typename T>
 void SimpleList<T>::moveToEnd() {
     SimpleListNode<T>* h = listBegin;
 
-    if (!h) return;
+    if (!h || (listSize <= 1)) return;
 
     listBegin     = listBegin->next;
     listEnd->next = h;
@@ -370,9 +401,7 @@ void SimpleList<T>::moveToEnd() {
     h->next = NULL;
     listEnd = h;
 
-    lastNodeGot  = NULL;
-    lastIndexGot = -1;
-    isCached     = false;
+    invalidateCache();
 
     sorted = false;
 }
@@ -472,9 +501,7 @@ void SimpleList<T>::clear() {
     listBegin = NULL;
     listEnd   = NULL;
 
-    lastNodeGot  = NULL;
-    lastIndexGot = -1;
-    isCached     = false;
+    invalidateCache();
 
     sorted = true;
 }
@@ -507,5 +534,6 @@ void SimpleList<T>::sort() {
         swap(indexH, indexMin);
     }
 
+    invalidateCache();
     this->sorted = true;
 }

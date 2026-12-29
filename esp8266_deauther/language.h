@@ -81,9 +81,13 @@ const char SETUP_SERIAL_WARNING[] PROGMEM = "Warning: Serial deactivated";
 const char SETUP_STARTED[] PROGMEM = "STARTED! \\o/";
 const char SETUP_COPYING[] PROGMEM = "Copying ";
 const char SETUP_PROGMEM_TO_SPIFFS[] PROGMEM = " from PROGMEM to SPIFFS...";
+const char SETUP_BOOTLOOP[] PROGMEM = "Boot loop detected - skipping auto format";
 
 // ===== SERIAL COMMAND LINE INTERFACE ===== //
 const char CLI_SCAN[] PROGMEM = "scan";                        // scan
+const char CLI_IDS[] PROGMEM = "ids";                          // ids
+const char CLI_LOG[] PROGMEM = "log";                          // log
+const char CLI_ACK[] PROGMEM = "ack";                          // ack
 const char CLI_REBOOT[] PROGMEM = "reboot";                    // reboot
 const char CLI_STATUS[] PROGMEM = "status";                    // status
 const char CLI_SHOW[] PROGMEM = "show";                        // show
@@ -162,6 +166,7 @@ const char CLI_MODE_MENU[] PROGMEM = "menu";                   // menu
 
 const char CLI_HELP_HELP[] PROGMEM = "help";
 const char CLI_HELP_SCAN[] PROGMEM = "scan [<all/aps/stations>] [-t <time>] [-c <continue-time>] [-ch <channel>]";
+const char CLI_HELP_IDS[] PROGMEM = "ids [<on/off/status/ack/log/clear>]";
 const char CLI_HELP_SHOW[] PROGMEM = "show [selected] [<all/aps/stations/names/ssids>]";
 const char CLI_HELP_SELECT[] PROGMEM = "select [<all/aps/stations/names>] [<id>]";
 const char CLI_HELP_DESELECT[] PROGMEM = "deselect [<all/aps/stations/names>] [<id>]";
@@ -324,11 +329,14 @@ const char CLI_SYSTEM_CHANNEL[] PROGMEM = "Current WiFi channel: ";
 const char CLI_CHANGED_SCREEN[] PROGMEM = "Changed screen mode";
 const char CLI_DEFAULT_AUTOSTART[] PROGMEM = "scan -t 5s\nsysinfo\n";
 const char CLI_RESUMED[] PROGMEM = "Command Line resumed";
+const char CLI_IDS_LOG_CLEARED[] PROGMEM = "Cleared IDS log";
+const char CLI_REBOOT_REQUIRED[] PROGMEM = "Note: reboot required for this setting to take effect";
 
 // ===== DISPLAY ===== //
 
 // DEBUG MESSAGES
 const char D_ERROR_NOT_ENABLED[] PROGMEM = "ERROR: Display not enabled";
+const char D_ERROR_DISPLAY_INIT[] PROGMEM = "ERROR: Display init failed";
 const char D_MSG_DISPLAY_OFF[] PROGMEM = "Turned display off";
 const char D_MSG_DISPLAY_ON[] PROGMEM = "Turned display on";
 
@@ -342,6 +350,10 @@ const char DSP_SCAN_DONE[] PROGMEM = "Done";
 
 // ALL MENUS
 const char D_BACK[] PROGMEM = "[BACK]";
+const char D_YES[] PROGMEM = "YES";
+const char D_NO[] PROGMEM = "NO";
+const char D_CONFIRM_REMOVE_ALL[] PROGMEM = "REMOVE ALL?";
+const char D_CONFIRM_CLEAR_LOG[] PROGMEM = "CLEAR LOG?";
 const char D_REMOVE_ALL[] PROGMEM = "REMOVE ALL";
 const char D_SELECT[] PROGMEM = "SELECT";
 const char D_DESELECT[] PROGMEM = "DESELECT";
@@ -363,6 +375,18 @@ const char D_A[] PROGMEM = "B:";
 const char D_SCAN[] PROGMEM = "SCAN";
 const char D_SHOW[] PROGMEM = "SELECT";
 const char D_ATTACK[] PROGMEM = "ATTACK";
+const char D_IDS[] PROGMEM = "IDS";
+const char D_IDS_STATUS[] PROGMEM = "IDS STATUS";
+const char D_IDS_START_SNIFF[] PROGMEM = "START SNIFFER";
+const char D_IDS_SNIFFING[] PROGMEM = "SNIFFING";
+const char D_IDS_IDLE[] PROGMEM = "IDLE";
+const char D_IDS_CH[] PROGMEM = "CH:";
+const char D_IDS_ALERT[] PROGMEM = "! IDS ALERT !";
+const char D_IDS_DEAUTH[] PROGMEM = "Deauth/s: ";
+const char D_IDS_BEACON[] PROGMEM = "Beacon/s: ";
+const char D_IDS_PROBE[] PROGMEM = "Probe/s: ";
+const char D_IDS_ALERTS[] PROGMEM = "Alerts: ";
+const char D_IDS_CLEAR_LOG[] PROGMEM = "CLEAR LOG";
 const char D_PACKET_MONITOR[] PROGMEM = "PACKET MONITOR";
 const char D_CLOCK[] PROGMEM = "CLOCK";
 const char D_CLOCK_DISPLAY[] PROGMEM = "CLOCK DISPLAY";
@@ -622,3 +646,9 @@ const char S_JSON_LEDENABLED[] PROGMEM = "led";
 // Display
 const char S_JSON_DISPLAYINTERFACE[] PROGMEM = "display";
 const char S_JSON_DISPLAY_TIMEOUT[] PROGMEM = "displayTimeout";
+
+// IDS
+const char S_JSON_IDSENABLED[] PROGMEM = "ids";
+const char S_JSON_IDS_DEAUTH_THRESHOLD[] PROGMEM = "idsDeauthThreshold";
+const char S_JSON_IDS_BEACON_THRESHOLD[] PROGMEM = "idsBeaconThreshold";
+const char S_JSON_IDS_PROBE_THRESHOLD[] PROGMEM = "idsProbeThreshold";

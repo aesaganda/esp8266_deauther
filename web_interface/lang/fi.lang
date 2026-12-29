@@ -70,5 +70,20 @@
   "setting_beaconInterval": "Jos asetetaan true, lähettimet lähetetään joka sekunti. Jos asetuksena on väärä, aikaväli on 100 ms. \n Pidempi aikaväli merkitsee pakettien vakautta ja vähemmän roskapostia, mutta saattaa kestää kauemmin, kunnes asiakkaat löytävät ssidit skannauksen aikana.",
   "setting_randomTX": "Mahdollistaa satunnaistetun lähetystehon lähettämällä majakka- ja koetinkyselykehyksiä.",
   "setting_probesPerSSID": "Kuinka monta koetinkyselyn kehystä lähetetään jokaiselle SSID: lle",
-  "setting_lang": "Web-käyttöliittymän oletuskieli. \n Varmista, että kielitiedosto on olemassa!"
+  "setting_lang": "Web-käyttöliittymän oletuskieli. \n Varmista, että kielitiedosto on olemassa!",
+	"setting_ids": "Enables the defensive intrusion detection system (deauth/beacon/probe flood and evil twin detection).",
+	"setting_idsDeauthThreshold": "Deauth/disassociation frames per second that trigger a flood alert. 0 disables the detector.",
+	"setting_idsBeaconThreshold": "Beacon frames per second that trigger a flood alert. 0 disables the detector.",
+	"setting_idsProbeThreshold": "Probe request frames per second that trigger a flood alert. 0 disables the detector.",
+	"ids": "IDS",
+	"ids_info": "Defensive intrusion detection system. Detects deauth, beacon and probe floods and evil twin / rogue access points.",
+	"ids_sniffing": "IDS only monitors while sniffing; run a WiFi scan / packet monitor.",
+	"ids_enabled": "Enabled",
+	"ids_alerting": "Alerting",
+	"ids_alerts": "Alerts",
+	"ids_deauth": "Deauth/s",
+	"ids_beacon": "Beacon/s",
+	"ids_probe": "Probe/s",
+	"ids_toggle": "TOGGLE IDS",
+	"ids_clear_log": "CLEAR LOG"
 }

@@ -54,7 +54,7 @@ function add() {
 		var cmdStr = "add ssid \"" + ssidStr + "\"" + (force ? " -f" : " ") + " -cl " + clones;
 		if (wpa2) cmdStr += " -wpa2";
 
-		getFile("run?cmd=" + cmdStr);
+		runCmd(cmdStr);
 
 		for (var i = 0; i < clones; i++) {
 			if (ssidJson.ssids.length >= 60) ssidJson.ssids.splice(0, 1);
@@ -67,11 +67,11 @@ function add() {
 
 function enableRandom() {
 	if (ssidJson.random) {
-		getFile("run?cmd=disable random", function () {
+		runCmd("disable random", function () {
 			load();
 		});
 	} else {
-		getFile("run?cmd=enable random " + getE("interval").value, function () {
+		runCmd("enable random " + getE("interval").value, function () {
 			load();
 		});
 	}
@@ -103,6 +103,6 @@ function save(id) {
 	var wpa2 = ssidJson.ssids[id][1];
 	ssidJson.ssids[id] = [name, wpa2];
 
-	getFile("run?cmd=replace ssid " + id + " -n \"" + name + "\" " + (wpa2 ? "-wpa2" : ""));
+	runCmd("replace ssid " + id + " -n \"" + name + "\" " + (wpa2 ? "-wpa2" : ""));
 }
 

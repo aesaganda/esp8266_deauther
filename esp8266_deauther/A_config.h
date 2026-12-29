@@ -477,6 +477,23 @@
   #define CLI_ECHO true
 #endif /* ifndef CLI_ECHO */
 
+// ===== IDS ===== //
+#ifndef IDS_ENABLED
+  #define IDS_ENABLED true
+#endif /* ifndef IDS_ENABLED */
+
+#ifndef IDS_DEAUTH_FLOOD_THRESHOLD
+  #define IDS_DEAUTH_FLOOD_THRESHOLD 10 // frames per second; 0 disables the detector
+#endif /* ifndef IDS_DEAUTH_FLOOD_THRESHOLD */
+
+#ifndef IDS_BEACON_FLOOD_THRESHOLD
+  #define IDS_BEACON_FLOOD_THRESHOLD 100 // frames per second; 0 disables the detector
+#endif /* ifndef IDS_BEACON_FLOOD_THRESHOLD */
+
+#ifndef IDS_PROBE_FLOOD_THRESHOLD
+  #define IDS_PROBE_FLOOD_THRESHOLD 50 // probe requests per second; 0 disables the detector
+#endif /* ifndef IDS_PROBE_FLOOD_THRESHOLD */
+
 // =============== LED =============== //
 #if defined(LED_NEOPIXEL_RGB) || defined(LED_NEOPIXEL_GRB)
   #define LED_NEOPIXEL
@@ -521,6 +538,10 @@
   #define LED_MODE_IDLE 0, 255, 0
 #endif /* ifndef LED_MODE_IDLE */
 
+#ifndef LED_MODE_ALERT
+  #define LED_MODE_ALERT 255, 255, 0 // yellow: IDS alert (deauth flood / rogue AP)
+#endif /* ifndef LED_MODE_ALERT */
+
 #ifndef LED_MODE_BRIGHTNESS
   #define LED_MODE_BRIGHTNESS 10
 #endif /* ifndef LED_MODE_BRIGHTNESS */
@@ -530,6 +551,11 @@
 #ifndef DISPLAY_TIMEOUT
   #define DISPLAY_TIMEOUT 600
 #endif /* ifndef DISPLAY_TIMEOUT */
+
+// OLED height in pixels: 64 (default, 5 rows) or 32 (compact layout, 3 rows)
+#ifndef DISPLAY_HEIGHT
+  #define DISPLAY_HEIGHT 64
+#endif /* ifndef DISPLAY_HEIGHT */
 
 #ifndef DISPLAY_TEXT
   #define DISPLAY_TEXT ""

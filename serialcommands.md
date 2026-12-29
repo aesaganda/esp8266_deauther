@@ -3,6 +3,7 @@
 **Overview:**  
 - [`help`](#help)
 - [`scan [<all/aps/stations>] [-t <time>] [-c <continue-time>] [-ch <channel>]`](#scan)
+- [`ids [<on/off/status/ack/log/clear>]`](#ids)
 - [`show [selected] [<all/aps/stations/names/ssids>]`](#show)
 - [`select [<all/aps/stations/names>] [<id>]`](#select-deselect)
 - [`deselect [<all/aps/stations/names>] [<id>]`](#select-deselect)
@@ -73,6 +74,22 @@ To scan indefinitely set the time to 0, i.e. `scan stations -t 0`.
 The difference between mode `stations` and mode `wifi` is that `stations` will only scan on channels that are used by at least one access point.  
 The `wifi` scan mode also doesn't require an access point scan first and is recommended for using the deauth detection and packet monitor feature.  
 
+## IDS
+`ids [<on/off/status/ack/log/clear>]`  
+Controls the defensive intrusion detection system.  
+While sniffing, the IDS detects deauth floods, beacon floods, probe floods and evil twin / rogue access points (same SSID on multiple BSSIDs).  
+Alerts are printed to the serial console, written to `/ids.log` (previous log kept as `/ids.log.old`), shown on the display and indicated by the alert LED color.  
+- **status** (optional, default): prints current IDS rates and alert count.  
+- **on** / **off**: enables or disables the IDS and saves the setting.  
+- **ack**: acknowledges the current alert (clears LED/display alert hold).  
+- **log**: prints the IDS alert log.  
+- **clear**: deletes the IDS alert log and resets alert state.  
+
+IDS status is also available from the web interface at `/ids.json`.  
+Flood thresholds can be tuned with `set idsDeauthThreshold <n>`, `set idsBeaconThreshold <n>` and `set idsProbeThreshold <n>` (frames per second, 0 disables the detector).  
+Evil twin detection works both from active AP scans and passively from beacon frames observed while sniffing.  
+While sniffing with channel hopping enabled, IDS rates are reported per channel (the time spent on each channel is accounted for), so a flood on a single channel is not diluted by hopping.  
+
 ## SHOW
 `show [<all/aps/stations/names/ssids>]`  
 `show selected [<all/aps/stations/names/ssids>]`  
@@ -140,10 +157,10 @@ Changes the name of a saved device.
 
 ## RANDOM
 `enable random <interval>`  
-Enables SSID random mode with given interval in seconds.  
+Enables SSID random mode with given interval in seconds (also accepts time suffixes like `10s`, `1m`).  
 
 `disable random`
-Disables SSID random mode.  
+Disables SSID random mode. The currently generated SSIDs are kept; remove them explicitly if not needed.  
 
 ## LOAD-SAVE
 `load [<all/ssids/names/settings>] [<file>]`  
@@ -255,9 +272,8 @@ Prints out a HUGE spacechick.
 Performs a hard reset (just like connecting the RST pin to GND).  
 
 ## RUN
-`run <file> [-c <continue-time>]`  
+`run <file>`  
 Executes script with given filepath.  
-**continue** [-c] (optional, min=1s, default time is 10s): How many seconds until it should run the script again.  
 Please don't use this command within a script! It won't work but it might lead to errors or unexpected behaviour.  
 
 ## WRITE
@@ -272,9 +288,8 @@ Shows version number, copyright info, and link to GitHub.
 
 ## COMMENT
 `// <comments>`  
-Commands that begin with `#` will be printed out as they are and not be tried to execute.  
-There **must** be a space between the hash sign and the comments.  
-The hash sign also **has** to be at the beginning of the command!  
+Commands that begin with `//` will be printed out as they are and not be tried to execute.  
+There **must** be a space after `//` and the comment marker **has** to be at the beginning of the command!  
 
 ## SEND
 `send deauth <AP-MAC> <ST-MAC> <reason> <channel>`  
@@ -282,7 +297,7 @@ The hash sign also **has** to be at the beginning of the command!
 `send probe <mac> <ssid> <ch>`  
 Sends single packet out with giving parameters.  
 
-You can also sent out custom packets with: `send packet <packet>`  
+You can also sent out custom packets with: `send custom <packet>`  
 The packet must be a hexadecimal string devided by `:` and with a leading zero.  
 It's only recommended to use this feature if you have experience on how the ESP8266 handles sending custom defined packets.  
 Copy pasting packets out of Wireshark is very unlikely to work.  
@@ -299,10 +314,8 @@ The value **must** start with a `#` and have 6 following characters.
 
 ## DELAY
 `delay <time>`  
-Will pause the serial command interface for a given time.  
-`delay 1000` will wait one second.  
-But you can also specify the delay time in seconds directly:  
-`delay 1s`.  
+Pauses the serial command interface non-blockingly for a given time while the rest of the firmware (display, buttons, web, LED) keeps running.  
+A bare number is milliseconds, `delay 1000` waits one second. You can also use a unit suffix: `delay 1s`, `delay 500ms`, `delay 2m`.  
 
 ## DRAW
 `draw [<height>] [<width>]`  
@@ -327,10 +340,12 @@ Stops access point.
 
 ## SCREEN
 `screen <on/off>`  
-Turns display on or off. To reactivate the display press the A (select) button.  
+Turns display on or off. To reactivate a timed-out display press any button.  
 
 `screen mode <menu/packetmonitor/buttontest/loading>`  
 Changes display mode.  
+
+**Clock setting (OLED):** open `CLOCK` -> `SET CLOCK`. A switches between hours (H) and minutes (M), UP/DOWN adjust the selected field by 1 (hold for 10), B or long-press A exits.  
 - **menu**: default mode when using the display interface
 - **packetmonitor**: draws packet graph (will only work when you're scanning at the same time)
 - **buttontest**: special mode for testing the buttons

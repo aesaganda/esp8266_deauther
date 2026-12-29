@@ -76,6 +76,7 @@ class Attack {
         void probeUpdate();
 
         void updateCounter();
+        void updateBeaconInterval();
 
         bool running = false;
         bool output  = true;
@@ -84,7 +85,7 @@ class Attack {
             bool     active        = false; // if attack is activated
             uint16_t packetCounter = 0;     // how many packets are sent per second
             uint16_t maxPkts       = 0;     // how many packets should be sent per second
-            uint8_t  tc            = 0;     // target counter, i.e. which AP or SSID
+            uint16_t tc            = 0;     // target counter, i.e. which AP or SSID
             uint32_t time          = 0;     // time last packet was sent
         };
 
@@ -100,11 +101,11 @@ class Attack {
         uint32_t tmpPacketRate = 0;
         uint32_t packetRate    = 0;
 
-        uint8_t apCount = 0;
-        uint8_t stCount = 0;
-        uint8_t nCount  = 0;
+        uint16_t apCount = 0;
+        uint16_t stCount = 0;
+        uint16_t nCount  = 0;
 
-        int8_t tmpID = -1;
+        int16_t tmpID = -1;
 
         uint16_t packetSize      = 0;
         uint32_t attackTime      = 0; // for counting how many packets per second

@@ -12,6 +12,10 @@
   - [`autosaveTime`](#autosave-time)
   - [`displayInterface`](#display-interface)
   - [`displayTimeout`](#displaytimeout)
+  - [`ids`](#ids)
+  - [`idsDeauthThreshold`](#ids-deauth-threshold)
+  - [`idsBeaconThreshold`](#ids-beacon-threshold)
+  - [`idsProbeThreshold`](#ids-probe-threshold)
   - [`serialInterface`](#serial-interface)
   - [`serialEcho`](#serial-echo)
   - [`webInterface`](#web-interface)
@@ -67,7 +71,7 @@ Be sure the language file exists!
 Enables automatic saving of SSIDs, device names and settings.  
 
 ## AUTOSAVE-TIME
-`uint32_t autosaveTime = 30000;`  
+`uint32_t autosaveTime = 60000;`  
 Time interval for automatic saving in milliseconds.  
 
 ## DISPLAY-INTERFACE
@@ -78,6 +82,23 @@ Enables display interface.
 `uint32_t displayTimeout = 600`  
 Time in seconds after which the display turns off when inactive.  
 To disable the display timeout, set it to 0.  
+
+## IDS
+`bool ids = true;`  
+Enables the defensive intrusion detection system (deauth/beacon/probe flood detection and evil twin / rogue AP detection).  
+Can also be toggled with the `ids on` / `ids off` serial command.  
+
+## IDS-DEAUTH-THRESHOLD
+`uint16_t idsDeauthThreshold = 10;`  
+Deauth/disassociation frames per second that trigger a flood alert. Set to 0 to disable this detector.  
+
+## IDS-BEACON-THRESHOLD
+`uint16_t idsBeaconThreshold = 100;`  
+Beacon frames per second that trigger a flood alert. Set to 0 to disable this detector.  
+
+## IDS-PROBE-THRESHOLD
+`uint16_t idsProbeThreshold = 50;`  
+Probe request frames per second that trigger a flood alert. Set to 0 to disable this detector.  
 
 ## SERIAL-INTERFACE
 `bool serialInterface = true;`  
@@ -132,7 +153,7 @@ After what amount of time (in seconds) the attack will stop automatically.
 Set it to 0 to disable it.  
 
 ## DEAUTHS-PER-TARGET
-`uint16_t deauthsPerTarget = 10;`  
+`uint8_t deauthsPerTarget = 25;`  
 How many deauthentication and disassociation frames are sent out for each target.  
 
 ## DEAUTH-REASON
@@ -156,3 +177,6 @@ Enables randomized transmission power for sending out beacon and probe request f
 ## PROBESPERSSID
 `uint8_t probesPerSSID = 1`  
 How many probe request frames are sent for each SSID.     
+
+
+**Display height:** define `DISPLAY_HEIGHT` (64 default, or 32 for compact 128x32 OLED layout) in `A_config.h`.

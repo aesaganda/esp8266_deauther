@@ -30,7 +30,7 @@ extern uint32_t  autosaveTime;
 extern String macToStr(const uint8_t* mac);
 extern bool strToMac(String macStr, uint8_t* mac);
 extern bool strToIP(String ipStr, uint8_t* ip);
-extern void strToColor(String str, uint8_t* buf);
+extern bool strToColor(String str, uint8_t* buf);
 extern void readFileToSerial(String path, bool showLineNum);
 extern bool readFile(String path, String& buf);
 extern bool removeFile(String path);
@@ -71,6 +71,8 @@ class CLI {
         bool delayed            = false;
         uint32_t delayTime      = 0;
         uint32_t delayStartTime = 0;
+
+        String serialBuffer; // non-blocking serial line assembly buffer
 
         String execPath = "/autostart.txt";
 

@@ -70,5 +70,20 @@
 	"setting_beaconInterval": "Jika disetel benar, beacon akan dikirim setiap detik. Jika disetel ke false, interval akan menjadi 100 md.\nInterval yang lebih lama berarti lebih banyak stabilitas dan lebih sedikit spamming paket, tetapi bisa memakan waktu lebih lama hingga klien menemukan ssids saat memindai.",
 	"setting_randomTX": "Mengaktifkan daya transmisi acak untuk mengirimkan bingkai permintaan beacon dan probe.",
 	"setting_probesPerSSID": "Berapa banyak frame permintaan probe yang dikirim untuk setiap SSID.",
-	"setting_lang": "Bahasa default untuk antarmuka web.\nPastikan file bahasa ada!"
+	"setting_lang": "Bahasa default untuk antarmuka web.\nPastikan file bahasa ada!",
+	"setting_ids": "Enables the defensive intrusion detection system (deauth/beacon/probe flood and evil twin detection).",
+	"setting_idsDeauthThreshold": "Deauth/disassociation frames per second that trigger a flood alert. 0 disables the detector.",
+	"setting_idsBeaconThreshold": "Beacon frames per second that trigger a flood alert. 0 disables the detector.",
+	"setting_idsProbeThreshold": "Probe request frames per second that trigger a flood alert. 0 disables the detector.",
+	"ids": "IDS",
+	"ids_info": "Defensive intrusion detection system. Detects deauth, beacon and probe floods and evil twin / rogue access points.",
+	"ids_sniffing": "IDS only monitors while sniffing; run a WiFi scan / packet monitor.",
+	"ids_enabled": "Enabled",
+	"ids_alerting": "Alerting",
+	"ids_alerts": "Alerts",
+	"ids_deauth": "Deauth/s",
+	"ids_beacon": "Beacon/s",
+	"ids_probe": "Probe/s",
+	"ids_toggle": "TOGGLE IDS",
+	"ids_clear_log": "CLEAR LOG"
 }

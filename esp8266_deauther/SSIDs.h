@@ -22,7 +22,7 @@ extern void checkFile(String path, String data);
 extern JsonVariant parseJSONFile(String path, DynamicJsonBuffer& jsonBuffer);
 extern bool appendFile(String path, String& buf);
 extern bool writeFile(String path, String& buf);
-extern void readFileToSerial(String path);
+extern void readFileToSerial(String path, bool showLineNum);
 extern String fixUtf8(String str);
 extern String leftRight(String a, String b, int len);
 extern String escape(String str);
@@ -62,7 +62,7 @@ class SSIDs {
     private:
         bool changed            = false;
         bool randomMode         = false;
-        uint32_t randomInterval = 2000;
+        uint32_t randomInterval = 10; // seconds
         uint32_t randomTime     = 0;
 
         struct SSID {

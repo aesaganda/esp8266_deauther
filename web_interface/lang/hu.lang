@@ -70,5 +70,20 @@
 	"setting_beaconInterval": "Ha igaz, a beacon frame-ek másodpercenként kerülnek kiküldésre. Ha hamisra állítja, az intervallum 100 ms lesz.\nHosszabb intervallum nagyobb stabilitást és kevesebb csomag spam-et jelent, de hosszabb ideig tarthat, amíg a kliensek megtalálják az SSID-ket szkennelés során.",
 	"setting_randomTX": "Engedélyezi a véletlenszerű átviteli teljesítményt a beacon, és probe request frame-ek küldéséhez.",
 	"setting_probesPerSSID": "Ennyi probe request frame lett elküldve minden egyes SSID-nek.",
-	"setting_lang": "A webes felület alapértelmezett nyelve.\nGyőződjön meg arról, hogy létezik a nyelvi fájl!"
+	"setting_lang": "A webes felület alapértelmezett nyelve.\nGyőződjön meg arról, hogy létezik a nyelvi fájl!",
+	"setting_ids": "Enables the defensive intrusion detection system (deauth/beacon/probe flood and evil twin detection).",
+	"setting_idsDeauthThreshold": "Deauth/disassociation frames per second that trigger a flood alert. 0 disables the detector.",
+	"setting_idsBeaconThreshold": "Beacon frames per second that trigger a flood alert. 0 disables the detector.",
+	"setting_idsProbeThreshold": "Probe request frames per second that trigger a flood alert. 0 disables the detector.",
+	"ids": "IDS",
+	"ids_info": "Defensive intrusion detection system. Detects deauth, beacon and probe floods and evil twin / rogue access points.",
+	"ids_sniffing": "IDS only monitors while sniffing; run a WiFi scan / packet monitor.",
+	"ids_enabled": "Enabled",
+	"ids_alerting": "Alerting",
+	"ids_alerts": "Alerts",
+	"ids_deauth": "Deauth/s",
+	"ids_beacon": "Beacon/s",
+	"ids_probe": "Probe/s",
+	"ids_toggle": "TOGGLE IDS",
+	"ids_clear_log": "CLEAR LOG"
 }

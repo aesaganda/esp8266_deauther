@@ -4,9 +4,7 @@
 
 #include <LittleFS.h>
 
-Names::Names() {
-    list = new SimpleList<Device>;
-}
+Names::Names() {}
 
 void Names::load() {
     internal_removeAll();
@@ -98,10 +96,17 @@ void Names::save(bool force, String filepath) {
 }
 
 void Names::sort() {
-    list->setCompare([](Device& a, Device& b) -> int {
-        return memcmp(a.mac, b.mac, 6);
-    });
-    list->sort();
+    // insertion sort by MAC: small fixed table, stable and allocation-free
+    for (int i = 1; i < deviceCount; i++) {
+        Device key = devices[i];
+        int    j   = i - 1;
+
+        while ((j >= 0) && (memcmp(devices[j].mac, key.mac, 6) > 0)) {
+            devices[j + 1] = devices[j];
+            j--;
+        }
+        devices[j + 1] = key;
+    }
 }
 
 void Names::removeAll() {
@@ -119,8 +124,8 @@ bool Names::check(int num) {
 }
 
 int Names::findID(uint8_t* mac) {
-    for (int i = 0; i < list->size(); i++) {
-        if (memcmp(mac, list->get(i).mac, 6) == 0) return i;
+    for (int i = 0; i < deviceCount; i++) {
+        if (memcmp(mac, devices[i].mac, 6) == 0) return i;
     }
 
     return -1;
@@ -224,9 +229,9 @@ void Names::add(String macStr, String name, String bssidStr, uint8_t ch, bool se
 void Names::replace(int num, String macStr, String name, String bssidStr, uint8_t ch, bool selected) {
     if (!check(num)) return;
 
-    remove(num);
-
-    internal_add(macStr, name, bssidStr, ch, selected);
+    // add the replacement first; only remove the old entry if allocation/parsing succeeded
+    if (!internal_add(macStr, name, bssidStr, ch, selected)) return;
+    internal_remove(num);
     sort();
     prnt(N_REPLACED);
     prntln(name);
@@ -245,7 +250,7 @@ void Names::remove(int num) {
 void Names::setName(int num, String name) {
     if (!check(num)) return;
 
-    internal_add(getMac(num), name, getBssid(num), getCh(num), getSelected(num));
+    if (!internal_add(getMac(num), name, getBssid(num), getCh(num), getSelected(num))) return;
 
     prntln(N_CHANGED_NAME);
 
@@ -259,8 +264,8 @@ void Names::setMac(int num, String macStr) {
 
     uint8_t mac[6];
 
-    strToMac(macStr, mac);
-    internal_add(mac, getName(num), getBssid(num), getCh(num), getSelected(num));
+    if (!strToMac(macStr, mac)) return;
+    if (!internal_add(mac, getName(num), getBssid(num), getCh(num), getSelected(num))) return;
     prntln(N_CHANGED_MAC);
     internal_remove(num);
     sort();
@@ -270,7 +275,7 @@ void Names::setMac(int num, String macStr) {
 void Names::setCh(int num, uint8_t ch) {
     if (!check(num)) return;
 
-    internal_add(getMac(num), getName(num), getBssid(num), ch, getSelected(num));
+    if (!internal_add(getMac(num), getName(num), getBssid(num), ch, getSelected(num))) return;
     prntln(N_CHANGED_CH);
     internal_remove(num);
     sort();
@@ -282,8 +287,8 @@ void Names::setBSSID(int num, String bssidStr) {
 
     uint8_t mac[6];
 
-    strToMac(bssidStr, mac);
-    internal_add(getMac(num), getName(num), mac, getCh(num), getSelected(num));
+    if (!strToMac(bssidStr, mac)) return;
+    if (!internal_add(getMac(num), getName(num), mac, getCh(num), getSelected(num))) return;
     prntln(N_CHANGED_BSSID);
     internal_remove(num);
     sort();
@@ -353,13 +358,13 @@ void Names::deselectAll() {
 uint8_t* Names::getMac(int num) {
     if (!check(num)) return NULL;
 
-    return list->get(num).mac;
+    return devices[num].mac;
 }
 
 uint8_t* Names::getBssid(int num) {
     if (!check(num)) return NULL;
 
-    return list->get(num).apBssid;
+    return devices[num].hasBssid ? devices[num].apBssid : NULL;
 }
 
 String Names::getMacStr(int num) {
@@ -373,7 +378,7 @@ String Names::getMacStr(int num) {
 String Names::getVendorStr(int num) {
     if (!check(num)) return String();
 
-    return searchVendor(list->get(num).mac);
+    return searchVendor(devices[num].mac);
 }
 
 String Names::getBssidStr(int num) {
@@ -395,7 +400,7 @@ String Names::getBssidStr(int num) {
 String Names::getName(int num) {
     if (!check(num)) return String();
 
-    return String(list->get(num).name);
+    return String(devices[num].name);
 }
 
 String Names::getSelectedStr(int num) {
@@ -405,13 +410,13 @@ String Names::getSelectedStr(int num) {
 uint8_t Names::getCh(int num) {
     if (!check(num)) return 1;
 
-    return list->get(num).ch;
+    return devices[num].ch;
 }
 
 bool Names::getSelected(int num) {
     if (!check(num)) return false;
 
-    return list->get(num).selected;
+    return devices[num].selected;
 }
 
 bool Names::isStation(int num) {
@@ -419,7 +424,7 @@ bool Names::isStation(int num) {
 }
 
 int Names::count() {
-    return list->size();
+    return deviceCount;
 }
 
 int Names::selected() {
@@ -443,83 +448,64 @@ bool Names::internal_check(int num) {
 }
 
 void Names::internal_select(int num) {
-    Device newDevice = list->get(num);
-
-    newDevice.selected = true;
-    list->replace(num, newDevice);
+    if (internal_check(num)) devices[num].selected = true;
 }
 
 void Names::internal_deselect(int num) {
-    Device newDevice = list->get(num);
-
-    newDevice.selected = false;
-    list->replace(num, newDevice);
+    if (internal_check(num)) devices[num].selected = false;
 }
 
-void Names::internal_add(uint8_t* mac, String name, uint8_t* bssid, uint8_t ch, bool selected) {
+bool Names::internal_add(uint8_t* mac, String name, uint8_t* bssid, uint8_t ch, bool selected) {
+    if (!mac) return false;
+    if (deviceCount >= NAME_LIST_SIZE) return false;
+
     if (name.length() > NAME_MAX_LENGTH) name = name.substring(0, NAME_MAX_LENGTH);
     name = fixUtf8(name);
 
-    uint8_t* deviceMac   = (uint8_t*)malloc(6);
-    char* deviceName     = (char*)malloc(name.length() + 1);
-    uint8_t* deviceBssid = NULL;
-
-    // bail out on low heap instead of writing through a NULL pointer
-    if (!deviceMac || !deviceName) {
-        free(deviceMac);
-        free(deviceName);
-        return;
-    }
-
-    memcpy(deviceMac, mac, 6);
-    strcpy(deviceName, name.c_str());
-
-    if (bssid) {
-        deviceBssid = (uint8_t*)malloc(6);
-        memcpy(deviceBssid, bssid, 6);
-    }
-
     if ((ch < 1) || (ch > 14)) ch = 1;
 
-    Device newDevice;
+    Device& d = devices[deviceCount];
 
-    newDevice.mac      = deviceMac;
-    newDevice.name     = deviceName;
-    newDevice.apBssid  = deviceBssid;
-    newDevice.ch       = ch;
-    newDevice.selected = selected;
+    memcpy(d.mac, mac, 6);
 
-    list->add(newDevice);
+    if (bssid) {
+        memcpy(d.apBssid, bssid, 6);
+        d.hasBssid = true;
+    } else {
+        memset(d.apBssid, 0, 6);
+        d.hasBssid = false;
+    }
+
+    strncpy(d.name, name.c_str(), NAME_MAX_LENGTH);
+    d.name[NAME_MAX_LENGTH] = '\0';
+    d.ch                    = ch;
+    d.selected              = selected;
+
+    deviceCount++;
+    return true;
 }
 
-void Names::internal_add(String macStr, String name, String bssidStr, uint8_t ch, bool selected) {
+bool Names::internal_add(String macStr, String name, String bssidStr, uint8_t ch, bool selected) {
     uint8_t mac[6];
 
-    if (!strToMac(macStr, mac)) return;
+    if (!strToMac(macStr, mac)) return false;
 
     if (bssidStr.length() == 17) {
         uint8_t bssid[6];
-        strToMac(bssidStr, bssid);
-        internal_add(mac, name, bssid, ch, selected);
+        if (!strToMac(bssidStr, bssid)) return false;
+        return internal_add(mac, name, bssid, ch, selected);
     } else {
-        internal_add(mac, name, NULL, ch, selected);
+        return internal_add(mac, name, NULL, ch, selected);
     }
 }
 
 void Names::internal_remove(int num) {
-    free(list->get(num).mac);
-    free(list->get(num).name);
+    if (!internal_check(num)) return;
 
-    if (list->get(num).apBssid) free(list->get(num).apBssid);
-    list->remove(num);
+    for (int i = num; i < deviceCount - 1; i++) devices[i] = devices[i + 1];
+    deviceCount--;
 }
 
 void Names::internal_removeAll() {
-    while (count() > 0) {
-        free(list->get(0).mac);
-        free(list->get(0).name);
-
-        if (list->get(0).apBssid) free(list->get(0).apBssid);
-        list->remove(0);
-    }
+    deviceCount = 0;
 }

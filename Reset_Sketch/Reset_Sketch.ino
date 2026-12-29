@@ -23,7 +23,8 @@ void setup() {
     EEPROM.write(i,0x00);
   }
 
-  Serial.println("EEPROM cleaned");
+  bool committed = EEPROM.commit();
+  Serial.println(committed ? "EEPROM cleaned" : "EEPROM commit FAILED");
 
   LittleFS.begin();
   Serial.println("SPIFFS initialized");

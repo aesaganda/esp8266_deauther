@@ -5,9 +5,12 @@
 #include "settings.h"
 
 // ===== adjustable ===== //
-void DisplayUI::configInit() {
-    // initialize display
-    display.init();
+bool DisplayUI::configInit() {
+    // initialize display (fails if the framebuffer can't be allocated - don't draw on a null buffer)
+    if (!display.init()) {
+        prntln(D_ERROR_DISPLAY_INIT);
+        return false;
+    }
 
     /*
        In case of a compiler (conversion char/uint8_t) error,
@@ -22,6 +25,7 @@ void DisplayUI::configInit() {
 
     display.clear();
     display.display();
+    return true;
 }
 
 void DisplayUI::configOn() {
@@ -61,7 +65,7 @@ DisplayUI::~DisplayUI() {}
 
 
 void DisplayUI::setup() {
-    configInit();
+    if (!configInit()) return;
     setupButtons();
     buttonTime = currentTime;
 
@@ -82,7 +86,8 @@ void DisplayUI::setup() {
     createMenu(&mainMenu, NULL, [this]() {
         addMenuNode(&mainMenu, D_SCAN, &scanMenu);          /// SCAN
         addMenuNode(&mainMenu, D_SHOW, &showMenu);          // SHOW
-        addMenuNode(&mainMenu, D_ATTACK, &attackMenu);      // ATTACK
+        addMenuNode(&mainMenu, D_ATTACK, &attackMenu); // ATTACK
+        addMenuNode(&mainMenu, D_IDS, &idsMenu);       // IDS
         addMenuNode(&mainMenu, D_PACKET_MONITOR, [this]() { // PACKET MONITOR
             scan.start(SCAN_MODE_SNIFFER, 0, SCAN_MODE_OFF, 0, false, wifi_channel);
             mode = DISPLAY_MODE::PACKETMONITOR;
@@ -130,6 +135,7 @@ void DisplayUI::setup() {
     });
 
     // AP LIST MENU
+    apListMenu.dynamic = true;
     createMenu(&apListMenu, &showMenu, [this]() {
         // add APs to list
         int c = accesspoints.count();
@@ -146,19 +152,20 @@ void DisplayUI::setup() {
         }
         addMenuNode(&apListMenu, D_SELECT_ALL, [this]() { // SELECT ALL
             accesspoints.selectAll();
-            changeMenu(&apListMenu);
+            // selection markers are rendered dynamically: no menu rebuild needed
         });
         addMenuNode(&apListMenu, D_DESELECT_ALL, [this]() { // DESELECT ALL
             accesspoints.deselectAll();
-            changeMenu(&apListMenu);
         });
         addMenuNode(&apListMenu, D_REMOVE_ALL, [this]() { // REMOVE ALL
-            accesspoints.removeAll();
-            goBack();
+            askConfirm(&showMenu, str(D_CONFIRM_REMOVE_ALL), [this]() {
+                accesspoints.removeAll();
+            });
         });
     });
 
     // STATION LIST MENU
+    stationListMenu.dynamic = true;
     createMenu(&stationListMenu, &showMenu, [this]() {
         // add stations to list
         int c = stations.count();
@@ -177,19 +184,19 @@ void DisplayUI::setup() {
 
         addMenuNode(&stationListMenu, D_SELECT_ALL, [this]() { // SELECT ALL
             stations.selectAll();
-            changeMenu(&stationListMenu);
         });
         addMenuNode(&stationListMenu, D_DESELECT_ALL, [this]() { // DESELECT ALL
             stations.deselectAll();
-            changeMenu(&stationListMenu);
         });
         addMenuNode(&stationListMenu, D_REMOVE_ALL, [this]() { // REMOVE ALL
-            stations.removeAll();
-            goBack();
+            askConfirm(&showMenu, str(D_CONFIRM_REMOVE_ALL), [this]() {
+                stations.removeAll();
+            });
         });
     });
 
     // NAME LIST MENU
+    nameListMenu.dynamic = true;
     createMenu(&nameListMenu, &showMenu, [this]() {
         // add device names to list
         int c = names.count();
@@ -206,19 +213,19 @@ void DisplayUI::setup() {
         }
         addMenuNode(&nameListMenu, D_SELECT_ALL, [this]() { // SELECT ALL
             names.selectAll();
-            changeMenu(&nameListMenu);
         });
         addMenuNode(&nameListMenu, D_DESELECT_ALL, [this]() { // DESELECT ALL
             names.deselectAll();
-            changeMenu(&nameListMenu);
         });
         addMenuNode(&nameListMenu, D_REMOVE_ALL, [this]() { // REMOVE ALL
-            names.removeAll();
-            goBack();
+            askConfirm(&showMenu, str(D_CONFIRM_REMOVE_ALL), [this]() {
+                names.removeAll();
+            });
         });
     });
 
     // SSID LIST MENU
+    ssidListMenu.dynamic = true;
     createMenu(&ssidListMenu, &showMenu, [this]() {
         addMenuNode(&ssidListMenu, D_CLONE_APS, [this]() { // CLONE APs
             ssids.cloneSelected(true);
@@ -230,7 +237,7 @@ void DisplayUI::setup() {
         }, [this]() {
             if (ssids.getRandom()) ssids.disableRandom();
             else ssids.enableRandom(10);
-            changeMenu(&ssidListMenu);
+            // label is dynamic; don't rebuild the menu (avoids cursor reset and heap churn)
         });
 
         // add ssids to list
@@ -242,16 +249,14 @@ void DisplayUI::setup() {
             }, [this, i]() {
                 selectedID = i;
                 changeMenu(&ssidMenu);
-            }, [this, i]() {
-                ssids.remove(i);
-                changeMenu(&ssidListMenu);
-                ssidListMenu.selected = i;
             });
+            // NOTE: no hold-to-delete here - destructive actions must not be a single accidental long-press
         }
 
         addMenuNode(&ssidListMenu, D_REMOVE_ALL, [this]() { // REMOVE ALL
-            ssids.removeAll();
-            goBack();
+            askConfirm(&showMenu, str(D_CONFIRM_REMOVE_ALL), [this]() {
+                ssids.removeAll();
+            });
         });
     });
 
@@ -441,6 +446,51 @@ void DisplayUI::setup() {
         });
     });
 
+    // IDS MENU
+    createMenu(&idsMenu, &mainMenu, [this]() {
+        addMenuNode(&idsMenu, [this]() { // *IDS
+            return b2a(ids.isEnabled()) + str(D_IDS);
+        }, [this]() {
+            ids.setEnabled(!ids.isEnabled());
+
+            ids_settings_t idsSettings = settings::getIDSettings();
+            idsSettings.enabled        = ids.isEnabled();
+            settings::setIDSettings(idsSettings);
+            settings::save();
+            // no changeMenu(): the menu entry label is dynamic, keep the cursor where it is
+        });
+        addMenuNode(&idsMenu, D_IDS_STATUS, [this]() {
+            mode = DISPLAY_MODE::IDS;
+        });
+        addMenuNode(&idsMenu, D_IDS_START_SNIFF, [this]() {
+            scan.start(SCAN_MODE_SNIFFER, 0, SCAN_MODE_OFF, 0, true, wifi_channel);
+            mode = DISPLAY_MODE::IDS;
+        });
+        addMenuNode(&idsMenu, D_IDS_CLEAR_LOG, [this]() {
+            askConfirm(&idsMenu, str(D_CONFIRM_CLEAR_LOG), [this]() {
+                ids.clearLog();
+            });
+        });
+    });
+
+    // CONFIRMATION MENU (used for destructive actions)
+    confirmMenu.dynamic = true;
+    createMenu(&confirmMenu, NULL, [this]() {
+        addMenuNode(&confirmMenu, [this]() {
+            return confirmText;
+        }, NULL);
+        addMenuNode(&confirmMenu, D_NO, [this]() {
+            changeMenu(confirmReturn);
+        });
+        addMenuNode(&confirmMenu, D_YES, [this]() {
+            Menu* ret    = confirmReturn;
+            auto  action = confirmAction;
+            confirmAction = nullptr;
+            if (action) action();
+            changeMenu(ret);
+        });
+    });
+
     // CLOCK MENU
     createMenu(&clockMenu, &mainMenu, [this]() {
         addMenuNode(&clockMenu, D_CLOCK_DISPLAY, [this]() { // CLOCK
@@ -449,7 +499,8 @@ void DisplayUI::setup() {
             display.setTextAlignment(TEXT_ALIGN_CENTER);
         });
         addMenuNode(&clockMenu, D_CLOCK_SET, [this]() { // CLOCK SET TIME
-            mode = DISPLAY_MODE::CLOCK;
+            mode          = DISPLAY_MODE::CLOCK;
+            clockSetHour  = true;
             display.setFont(ArialMT_Plain_24);
             display.setTextAlignment(TEXT_ALIGN_CENTER);
         });
@@ -475,22 +526,29 @@ void DisplayUI::setupLED() {
 void DisplayUI::update(bool force) {
     if (!enabled) return;
 
+    uint32_t prevButtonTime = buttonTime;
+
     up->update();
     down->update();
     a->update();
     b->update();
 
-    draw(force);
-
+    // a timeout of 0 disables the automatic timeout
     uint32_t timeout = settings::getDisplaySettings().timeout * 1000;
 
-    if (currentTime > timeout) {
-        if (!tempOff) {
-            if (buttonTime < currentTime - timeout) off();
-        } else {
-            if (buttonTime > currentTime - timeout) on();
+    if (tempOff) {
+        // any button press wakes the display (do not print the CLI on/off message here)
+        if ((timeout == 0) || (buttonTime != prevButtonTime) || (currentTime - buttonTime < timeout)) {
+            configOn();
+            tempOff    = false;
+            buttonTime = currentTime;
         }
+    } else if ((timeout > 0) && (currentTime - buttonTime >= timeout)) {
+        configOff();
+        tempOff = true;
     }
+
+    if (!tempOff) draw(force);
 }
 
 void DisplayUI::on() {
@@ -532,8 +590,9 @@ void DisplayUI::setupButtons() {
                 else currentMenu->selected = currentMenu->list->size() - 1;
             } else if (mode == DISPLAY_MODE::PACKETMONITOR) { // when in packet monitor, change channel
                 scan.setChannel(wifi_channel + 1);
-            } else if (mode == DISPLAY_MODE::CLOCK) {         // when in clock, change time
-                setTime(clockHour, clockMinute + 1, clockSecond);
+            } else if (mode == DISPLAY_MODE::CLOCK) {         // when in clock, change selected field
+                if (clockSetHour) setTime(clockHour + 1, clockMinute, clockSecond);
+                else setTime(clockHour, clockMinute + 1, clockSecond);
             }
         }
     });
@@ -548,8 +607,9 @@ void DisplayUI::setupButtons() {
                 else currentMenu->selected = currentMenu->list->size() - 1;
             } else if (mode == DISPLAY_MODE::PACKETMONITOR) { // when in packet monitor, change channel
                 scan.setChannel(wifi_channel + 1);
-            } else if (mode == DISPLAY_MODE::CLOCK) {         // when in clock, change time
-                setTime(clockHour, clockMinute + 10, clockSecond);
+            } else if (mode == DISPLAY_MODE::CLOCK) {         // when in clock, change selected field
+                if (clockSetHour) setTime(clockHour + 10, clockMinute, clockSecond);
+                else setTime(clockHour, clockMinute + 10, clockSecond);
             }
         }
     }, buttonDelay);
@@ -565,8 +625,9 @@ void DisplayUI::setupButtons() {
                 else currentMenu->selected = 0;
             } else if (mode == DISPLAY_MODE::PACKETMONITOR) { // when in packet monitor, change channel
                 scan.setChannel(wifi_channel - 1);
-            } else if (mode == DISPLAY_MODE::CLOCK) {         // when in clock, change time
-                setTime(clockHour, clockMinute - 1, clockSecond);
+            } else if (mode == DISPLAY_MODE::CLOCK) {         // when in clock, change selected field
+                if (clockSetHour) setTime(clockHour - 1, clockMinute, clockSecond);
+                else setTime(clockHour, clockMinute - 1, clockSecond);
             }
         }
     });
@@ -583,8 +644,9 @@ void DisplayUI::setupButtons() {
                 scan.setChannel(wifi_channel - 1);
             }
 
-            else if (mode == DISPLAY_MODE::CLOCK) {           // when in clock, change time
-                setTime(clockHour, clockMinute - 10, clockSecond);
+            else if (mode == DISPLAY_MODE::CLOCK) {           // when in clock, change selected field
+                if (clockSetHour) setTime(clockHour - 10, clockMinute, clockSecond);
+                else setTime(clockHour, clockMinute - 10, clockSecond);
             }
         }
     }, buttonDelay);
@@ -597,8 +659,13 @@ void DisplayUI::setupButtons() {
         if (!tempOff) {
             switch (mode) {
                 case DISPLAY_MODE::MENU:
+                    // alert overlay is shown instead of the menu: A acknowledges it and must NOT trigger hidden menu actions
+                    if (ids.isAlerting()) {
+                        ids.acknowledge();
+                        break;
+                    }
 
-                    if (currentMenu->list->get(currentMenu->selected).click) {
+                    if (currentMenu && currentMenu->list->get(currentMenu->selected).click) {
                         currentMenu->list->get(currentMenu->selected).click();
                     }
                     break;
@@ -609,7 +676,20 @@ void DisplayUI::setupButtons() {
                     mode = DISPLAY_MODE::MENU;
                     break;
 
+                case DISPLAY_MODE::IDS:
+                    if (scan.isSniffing()) scan.stop();
+                    mode = DISPLAY_MODE::MENU;
+                    break;
+
+                case DISPLAY_MODE::INTRO:
+                    mode = DISPLAY_MODE::MENU;
+                    break;
+
                 case DISPLAY_MODE::CLOCK:
+                    // A switches between hours and minutes while setting the clock
+                    clockSetHour = !clockSetHour;
+                    break;
+
                 case DISPLAY_MODE::CLOCK_DISPLAY:
                     mode = DISPLAY_MODE::MENU;
                     display.setFont(DejaVu_Sans_Mono_12);
@@ -628,6 +708,11 @@ void DisplayUI::setupButtons() {
                 if (currentMenu->list->get(currentMenu->selected).hold) {
                     currentMenu->list->get(currentMenu->selected).hold();
                 }
+            } else if (mode == DISPLAY_MODE::CLOCK) {
+                // long-press A exits clock setting (needed on 3-button boards without B)
+                mode = DISPLAY_MODE::MENU;
+                display.setFont(DejaVu_Sans_Mono_12);
+                display.setTextAlignment(TEXT_ALIGN_LEFT);
             }
         }
     }, 800);
@@ -640,6 +725,10 @@ void DisplayUI::setupButtons() {
         if (!tempOff) {
             switch (mode) {
                 case DISPLAY_MODE::MENU:
+                    if (ids.isAlerting()) {
+                        ids.acknowledge();
+                        break;
+                    }
                     goBack();
                     break;
 
@@ -649,7 +738,17 @@ void DisplayUI::setupButtons() {
                     mode = DISPLAY_MODE::MENU;
                     break;
 
+                case DISPLAY_MODE::IDS:
+                    if (scan.isSniffing()) scan.stop();
+                    mode = DISPLAY_MODE::MENU;
+                    break;
+
+                case DISPLAY_MODE::INTRO:
+                    mode = DISPLAY_MODE::MENU;
+                    break;
+
                 case DISPLAY_MODE::CLOCK:
+                case DISPLAY_MODE::CLOCK_DISPLAY:
                     mode = DISPLAY_MODE::MENU;
                     display.setFont(DejaVu_Sans_Mono_12);
                     display.setTextAlignment(TEXT_ALIGN_LEFT);
@@ -673,11 +772,15 @@ void DisplayUI::draw(bool force) {
         updatePrefix();
 
 #ifdef RTC_DS3231
-        bool h12;
-        bool PM_time;
-        clockHour   = clock.getHour(h12, PM_time);
-        clockMinute = clock.getMinute();
-        clockSecond = clock.getSecond();
+        // read the RTC once per second instead of on every 10 FPS display frame
+        if (currentTime - clockTime >= 1000) {
+            clockTime = currentTime;
+            bool h12;
+            bool PM_time;
+            clockHour   = clock.getHour(h12, PM_time);
+            clockMinute = clock.getMinute();
+            clockSecond = clock.getSecond();
+        }
 #else // ifdef RTC_DS3231
         if (currentTime - clockTime >= 1000) {
             setTime(clockHour, clockMinute, ++clockSecond);
@@ -691,7 +794,8 @@ void DisplayUI::draw(bool force) {
                 break;
 
             case DISPLAY_MODE::MENU:
-                drawMenu();
+                if (ids.isAlerting()) drawAlert();
+                else drawMenu();
                 break;
 
             case DISPLAY_MODE::LOADSCAN:
@@ -700,6 +804,10 @@ void DisplayUI::draw(bool force) {
 
             case DISPLAY_MODE::PACKETMONITOR:
                 drawPacketMonitor();
+                break;
+
+            case DISPLAY_MODE::IDS:
+                drawIDS();
                 break;
 
             case DISPLAY_MODE::INTRO:
@@ -725,20 +833,23 @@ void DisplayUI::drawButtonTest() {
     drawString(0, str(D_UP) + b2s(up->read()));
     drawString(1, str(D_DOWN) + b2s(down->read()));
     drawString(2, str(D_A) + b2s(a->read()));
+#if DISPLAY_HEIGHT >= 64
     drawString(3, str(D_B) + b2s(b->read()));
+#endif
 }
 
 void DisplayUI::drawMenu() {
     String tmp;
     int    tmpLen;
-    int    row = (currentMenu->selected / 5) * 5;
 
-    // correct selected if it's off
-    if (currentMenu->selected < 0) currentMenu->selected = 0;
-    else if (currentMenu->selected >= currentMenu->list->size()) currentMenu->selected = currentMenu->list->size() - 1;
+    // correct selected if it's off BEFORE calculating the visible page
+    if (currentMenu->list->size() == 0) return;
+    if (currentMenu->selected >= currentMenu->list->size()) currentMenu->selected = currentMenu->list->size() - 1;
+
+    int row = (currentMenu->selected / menuRows) * menuRows;
 
     // draw menu entries
-    for (int i = row; i < currentMenu->list->size() && i < row + 5; i++) {
+    for (int i = row; i < currentMenu->list->size() && i < row + menuRows; i++) {
         tmp    = currentMenu->list->get(i).getStr();
         tmpLen = tmp.length();
 
@@ -756,7 +867,7 @@ void DisplayUI::drawMenu() {
         }
 
         tmp = (currentMenu->selected == i ? CURSOR : SPACE) + tmp;
-        drawString(0, (i - row) * 12, tmp);
+        drawString(0, (i - row) * lineHeight, tmp);
     }
 }
 
@@ -771,9 +882,13 @@ void DisplayUI::drawLoadingScan() {
 
     drawString(0, leftRight(str(DSP_SCAN_FOR), scan.getMode(), maxLen));
     drawString(1, leftRight(str(DSP_APS), String(accesspoints.count()), maxLen));
+#if DISPLAY_HEIGHT >= 64
     drawString(2, leftRight(str(DSP_STS), String(stations.count()), maxLen));
     drawString(3, leftRight(str(DSP_PKTS), String(scan.getPacketRate()) + str(DSP_S), maxLen));
     drawString(4, center(percentage, maxLen));
+#else
+    drawString(2, center(percentage, maxLen));
+#endif
 }
 
 void DisplayUI::drawPacketMonitor() {
@@ -807,14 +922,18 @@ void DisplayUI::drawPacketMonitor() {
 void DisplayUI::drawIntro() {
     drawString(0, center(str(D_INTRO_0), maxLen));
     drawString(1, center(str(D_INTRO_1), maxLen));
-    drawString(2, center(str(D_INTRO_2), maxLen));
-    drawString(3, center(DEAUTHER_VERSION, maxLen));
+    drawString(2, center(DEAUTHER_VERSION, maxLen));
+#if DISPLAY_HEIGHT >= 64
+    drawString(3, center(str(D_INTRO_2), maxLen));
+#endif
+#if DISPLAY_HEIGHT >= 64
     if (scan.isScanning()) {
         if (currentTime - startTime >= screenIntroTime+4500) drawString(4, left(str(D_SCANNING_3), maxLen));
         else if (currentTime - startTime >= screenIntroTime+3000) drawString(4, left(str(D_SCANNING_2), maxLen));
         else if (currentTime - startTime >= screenIntroTime+1500) drawString(4, left(str(D_SCANNING_1), maxLen));
         else if (currentTime - startTime >= screenIntroTime) drawString(4, left(str(D_SCANNING_0), maxLen));
     }
+#endif
 }
 
 void DisplayUI::drawClock() {
@@ -824,7 +943,63 @@ void DisplayUI::drawClock() {
     if (clockMinute < 10) clockTime += '0';
     clockTime += String(clockMinute);
 
-    display.drawString(64, 20, clockTime);
+    if (mode == DISPLAY_MODE::CLOCK) {
+        // show which field is being edited (H = hours, M = minutes)
+        display.setFont(DejaVu_Sans_Mono_12);
+        display.setTextAlignment(TEXT_ALIGN_LEFT);
+        display.drawString(0, 0, clockSetHour ? "H" : "M");
+        display.setFont(ArialMT_Plain_24);
+        display.setTextAlignment(TEXT_ALIGN_CENTER);
+    }
+
+    display.drawString(64, (sreenHeight >= 64) ? 20 : 4, clockTime);
+}
+
+void DisplayUI::drawIDS() {
+    if (ids.isAlerting()) {
+        drawString(0, center(str(D_IDS_ALERT), maxLen));
+    } else {
+        String state = String(str(D_IDS)) + SPACE + (ids.isEnabled() ? str(CLI_ON) : str(CLI_OFF));
+        drawString(0, leftRight(state, String(str(D_IDS_CH)) + String(wifi_channel), maxLen));
+    }
+
+    drawString(1, leftRight(scan.isSniffing() ? str(D_IDS_SNIFFING) : str(D_IDS_IDLE),
+                            String(str(D_IDS_ALERTS)) + String(ids.getAlertCount()), maxLen));
+#if DISPLAY_HEIGHT >= 64
+    drawString(2, leftRight(str(D_IDS_DEAUTH), String(ids.getDeauthRate()), maxLen));
+    drawString(3, leftRight(str(D_IDS_BEACON), String(ids.getBeaconRate()), maxLen));
+    drawString(4, leftRight(str(D_IDS_PROBE), String(ids.getProbeRate()), maxLen));
+#else
+    drawString(2, leftRight(str(D_IDS_DEAUTH), String(ids.getDeauthRate()), maxLen));
+#endif
+}
+
+void DisplayUI::drawAlert() {
+    drawString(0, center(str(D_IDS_ALERT), maxLen));
+
+    String msg = ids.getLastAlert();
+
+    for (int row = 1; row < menuRows; row++) {
+        msg.trim();
+        if (msg.length() == 0) break;
+
+        if (msg.length() <= maxLen) {
+            drawString(row, msg);
+            msg = String();
+            continue;
+        }
+
+        // word-wrap: break at the last space that fits the line instead of mid-word
+        int cut = msg.lastIndexOf(' ', maxLen);
+
+        if (cut <= 0) {
+            drawString(row, msg.substring(0, maxLen));
+            msg = msg.substring(maxLen);
+        } else {
+            drawString(row, msg.substring(0, cut));
+            msg = msg.substring(cut + 1);
+        }
+    }
 }
 
 void DisplayUI::drawResetting() {
@@ -837,6 +1012,14 @@ void DisplayUI::clearMenu(Menu* menu) {
     }
 }
 
+void DisplayUI::askConfirm(Menu* returnMenu, const String& question, std::function<void()> action) {
+    confirmReturn  = returnMenu;
+    confirmText    = question;
+    confirmAction  = action;
+    changeMenu(&confirmMenu);
+    confirmMenu.selected = 1; // default to NO so a single accidental click can't destroy data
+}
+
 void DisplayUI::changeMenu(Menu* menu) {
     if (menu) {
         // only open list menu if it has nodes
@@ -846,19 +1029,24 @@ void DisplayUI::changeMenu(Menu* menu) {
             return;
         }
 
-        if (currentMenu) clearMenu(currentMenu);
+        // static menus are built once (much less heap churn / lambda allocations);
+        // dynamic menus (lists, confirmation) are rebuilt on every open
+        if (menu->dynamic) {
+            clearMenu(menu);
+            menu->built = false;
+        }
+
+        if (!menu->built) {
+            if (menu->parentMenu) addMenuNode(menu, D_BACK, menu->parentMenu); // add [BACK]
+            if (menu->build) menu->build();
+            menu->built = true;
+        }
+
         currentMenu           = menu;
-        currentMenu->selected = 0;
+        currentMenu->selected = currentMenu->parentMenu ? 1 : 0;
         buttonTime            = currentTime;
 
         if (selectedID < 0) selectedID = 0;
-
-        if (currentMenu->parentMenu) {
-            addMenuNode(currentMenu, D_BACK, currentMenu->parentMenu); // add [BACK]
-            currentMenu->selected = 1;
-        }
-
-        if (currentMenu->build) currentMenu->build();
     }
 }
 
@@ -871,6 +1059,7 @@ void DisplayUI::createMenu(Menu* menu, Menu* parent, std::function<void()>build)
     menu->parentMenu = parent;
     menu->selected   = 0;
     menu->build      = build;
+    menu->built      = false;
 }
 
 void DisplayUI::addMenuNode(Menu* menu, std::function<String()>getStr, std::function<void()>click,

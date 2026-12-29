@@ -12,21 +12,21 @@ function load() {
 
 function draw() {
 	var html = "";
-	for (var key in settingsJson) {
-		key = esc(key);
-		if (settingsJson.hasOwnProperty(key)) {
+	for (var rawKey in settingsJson) {
+		var key = esc(rawKey);
+		if (settingsJson.hasOwnProperty(rawKey)) {
 			html += "<div class='row'>"
 				+ "<div class='col-6'>"
-				+ "<label class='settingName " + (typeof settingsJson[key] == "boolean" ? "labelFix" : "") + "' for='" + key + "'>" + key + ":</label>"
+				+ "<label class='settingName " + (typeof settingsJson[rawKey] == "boolean" ? "labelFix" : "") + "' for='" + key + "'>" + key + ":</label>"
 				+ "</div>"
 				+ "<div class='col-6'>";
 
-			if (typeof settingsJson[key] == "boolean") {
-				html += "<label class='checkBoxContainer'><input type='checkbox' name='" + key + "' " + (settingsJson[key] ? "checked" : "") + " onchange='save(\"" + key + "\",!settingsJson[\"" + key + "\"])'><span class='checkmark'></span></label>";
-			} else if (typeof settingsJson[key] == "number") {
-				html += "<input type='number' name='" + key + "' value=" + settingsJson[key] + " onchange='save(\"" + key + "\",parseInt(this.value))'>";
-			} else if (typeof settingsJson[key] == "string") {
-				html += "<input type='text' name='" + key + "' value='" + settingsJson[key].toString() + "' " + (key == "version" ? "readonly" : "") + " onchange='save(\"" + key + "\",this.value)'>";
+			if (typeof settingsJson[rawKey] == "boolean") {
+				html += "<label class='checkBoxContainer'><input type='checkbox' name='" + key + "' " + (settingsJson[rawKey] ? "checked" : "") + " onchange='save(\"" + key + "\",!settingsJson[\"" + key + "\"])'><span class='checkmark'></span></label>";
+			} else if (typeof settingsJson[rawKey] == "number") {
+				html += "<input type='number' name='" + key + "' value=" + esc(settingsJson[rawKey]) + " onchange='save(\"" + key + "\",parseInt(this.value))'>";
+			} else if (typeof settingsJson[rawKey] == "string") {
+				html += "<input type='text' name='" + key + "' value='" + esc(settingsJson[rawKey]) + "' " + (rawKey == "version" ? "readonly" : "") + " onchange='save(\"" + key + "\",this.value)'>";
 			}
 
 			html += "</div>"
@@ -45,9 +45,9 @@ function draw() {
 function save(key, value) {
 	if (key) {
 		settingsJson[key] = value;
-		getFile("run?cmd=set " + key + " \"" + value + "\"");
+		runCmd("set " + key + " \"" + value + "\"");
 	} else {
-		getFile("run?cmd=save settings", function (res) {
+		runCmd("save settings", function (res) {
 			load();
 		});
 	}

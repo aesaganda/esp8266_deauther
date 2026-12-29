@@ -70,5 +70,20 @@
 	"setting_beaconInterval": "有効にすると、ビーコンが毎秒送信されます。無効の場合は100ミリ秒の間隔を開けます。\n間隔を長くするとパケットの安定性とスパムの低減をもたらしますが、スキャン時にクライアントがSSIDを見つけるまで時間を要する事があります。",
 	"setting_randomTX": "探査リクエストフレームと送出ビーコンの送信出力をランダムにする",
 	"setting_probesPerSSID": "SSID毎に送信する探査リクエストフレーム数",
-	"setting_lang": "Webインターフェイスのデフォルト言語\n言語ファイルが存在するか確認してください!"
+	"setting_lang": "Webインターフェイスのデフォルト言語\n言語ファイルが存在するか確認してください!",
+	"setting_ids": "Enables the defensive intrusion detection system (deauth/beacon/probe flood and evil twin detection).",
+	"setting_idsDeauthThreshold": "Deauth/disassociation frames per second that trigger a flood alert. 0 disables the detector.",
+	"setting_idsBeaconThreshold": "Beacon frames per second that trigger a flood alert. 0 disables the detector.",
+	"setting_idsProbeThreshold": "Probe request frames per second that trigger a flood alert. 0 disables the detector.",
+	"ids": "IDS",
+	"ids_info": "Defensive intrusion detection system. Detects deauth, beacon and probe floods and evil twin / rogue access points.",
+	"ids_sniffing": "IDS only monitors while sniffing; run a WiFi scan / packet monitor.",
+	"ids_enabled": "Enabled",
+	"ids_alerting": "Alerting",
+	"ids_alerts": "Alerts",
+	"ids_deauth": "Deauth/s",
+	"ids_beacon": "Beacon/s",
+	"ids_probe": "Probe/s",
+	"ids_toggle": "TOGGLE IDS",
+	"ids_clear_log": "CLEAR LOG"
 }

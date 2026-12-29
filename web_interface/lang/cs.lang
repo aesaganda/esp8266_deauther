@@ -70,6 +70,20 @@
 	"setting_beaconInterval": "Pokud aktivní, beacon interval bude 1s. Pokud ne, interval bude 100ms.\nDelší interval znamená větší stabilitu, ale skenování může trvat déle.",
 	"setting_randomTX": "Aktivuje náhodný vysílací výkon pro každý packet.",
 	"setting_probesPerSSID": "Kolik probe paketů bude odesláno k SSID.",
-	"setting_lang": "Výchozí jazyk pro webové rozhraní.\nUjistěte se, že definiční soubor jazyka existuje!"
+	"setting_lang": "Výchozí jazyk pro webové rozhraní.\nUjistěte se, že definiční soubor jazyka existuje!",
+	"setting_ids": "Enables the defensive intrusion detection system (deauth/beacon/probe flood and evil twin detection).",
+	"setting_idsDeauthThreshold": "Deauth/disassociation frames per second that trigger a flood alert. 0 disables the detector.",
+	"setting_idsBeaconThreshold": "Beacon frames per second that trigger a flood alert. 0 disables the detector.",
+	"setting_idsProbeThreshold": "Probe request frames per second that trigger a flood alert. 0 disables the detector.",
+	"ids": "IDS",
+	"ids_info": "Defensive intrusion detection system. Detects deauth, beacon and probe floods and evil twin / rogue access points.",
+	"ids_sniffing": "IDS only monitors while sniffing; run a WiFi scan / packet monitor.",
+	"ids_enabled": "Enabled",
+	"ids_alerting": "Alerting",
+	"ids_alerts": "Alerts",
+	"ids_deauth": "Deauth/s",
+	"ids_beacon": "Beacon/s",
+	"ids_probe": "Probe/s",
+	"ids_toggle": "TOGGLE IDS",
+	"ids_clear_log": "CLEAR LOG"
 }
-

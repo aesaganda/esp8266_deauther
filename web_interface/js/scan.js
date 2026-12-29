@@ -242,7 +242,7 @@ function save(id) {
 			return;
 		}
 
-		getFile("run?cmd=replace name " + id + " -n \"" + nameJson[id][2] + "\" -m \"" + nameJson[id][0] + "\" -ch " + nameJson[id][4] + " -b \"" + nameJson[id][3] + "\" " + (nameJson[id][5] ? "-s" : ""));
+		runCmd("replace name " + id + " -n \"" + nameJson[id][2] + "\" -m \"" + nameJson[id][0] + "\" -ch " + nameJson[id][4] + " -b \"" + nameJson[id][3] + "\" " + (nameJson[id][5] ? "-s" : ""));
 
 		drawNames();
 	}
@@ -256,19 +256,19 @@ function add(type, id) {
 
 	switch (type) {
 		case 0:
-			getFile("run?cmd=add name \"" + scanJson.aps[id][0] + "\" -ap " + id);
+			runCmd("add name \"" + scanJson.aps[id][0] + "\" -ap " + id);
 			scanJson.aps[id][1] = scanJson.aps[id][0]; // name = SSID
 			nameJson.push([scanJson.aps[id][5], scanJson.aps[id][6], scanJson.aps[id][0], "", scanJson.aps[id][2], false]);
 			drawScan();
 			break;
 		case 1:
-			getFile("run?cmd=add name \"" + scanJson.stations[id][0] + "\" station " + id);
+			runCmd("add name \"" + scanJson.stations[id][0] + "\" -st " + id);
 			scanJson.stations[id][2] = "device_" + nameJson.length; // name = device_
 			nameJson.push([scanJson.stations[id][0], scanJson.stations[id][3], "device_" + nameJson.length, scanJson.aps[scanJson.stations[id][5]][5], scanJson.stations[id][1], false]);
 			drawScan();
 			break;
 		case 2:
-			getFile("run?cmd=add name device_" + nameJson.length + " -m 00:00:00:00:00:00 -ch 1");
+			runCmd("add name device_" + nameJson.length + " -m 00:00:00:00:00:00 -ch 1");
 			nameJson.push(["00:00:00:00:00:00", "", "device_" + nameJson.length, "", 1, false]);
 			drawNames();
 	}

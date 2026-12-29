@@ -285,15 +285,21 @@ bool SSIDs::check(int num) {
 }
 
 void SSIDs::enableRandom(uint32_t randomInterval) {
+    // interval is in seconds; keep at least 1s so random mode can't regenerate every loop
+    if (randomInterval < 1) randomInterval = 1;
+    if (randomInterval > 86400) randomInterval = 86400;
+
     randomMode            = true;
     SSIDs::randomInterval = randomInterval;
+    randomTime            = currentTime - randomInterval * 1000; // generate the first set immediately
     prntln(SS_RANDOM_ENABLED);
     update();
 }
 
 void SSIDs::disableRandom() {
     randomMode = false;
-    internal_removeAll();
+    // keep the currently generated SSIDs instead of silently wiping the user's list;
+    // they can still be removed explicitly with "remove ssids" or the UI
     prntln(SS_RANDOM_DISABLED);
 }
 

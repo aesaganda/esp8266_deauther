@@ -142,10 +142,24 @@ int utf8Len(String str) {
 }
 
 String replaceUtf8(String str, String r) {
-    str = fixUtf8(str); // fix it in case a utf char is broken
     int size = str.length();
 
-    String  result = String();
+    // fast path: pure ASCII needs neither UTF-8 repair nor replacement (called on every OLED frame)
+    bool ascii = true;
+
+    for (int i = 0; i < size; i++) {
+        if ((uint8_t)str.charAt(i) >= 0x80) {
+            ascii = false;
+            break;
+        }
+    }
+    if (ascii) return str;
+
+    str = fixUtf8(str); // fix it in case a utf char is broken
+    size = str.length();
+
+    String result = String();
+    result.reserve(size);
     char    c;
     uint8_t len;
 
@@ -213,6 +227,11 @@ bool eqls(const char* str, const char* keywordPtr) {
     while (a < lenStr && b < lenKeyword) {
         if ((keyword[b] == SLASH) || (keyword[b] == COMMA)) b++;
 
+        if (b >= lenKeyword) {
+            result = false;
+            break;
+        }
+
         if (tolower(str[a]) != tolower(keyword[b])) result = false;
 
         if (((a == lenStr) && !result) || !result) { // fast forward to next comma
@@ -225,7 +244,8 @@ bool eqls(const char* str, const char* keywordPtr) {
         }
     }
     // comparison correct AND string checked until the end AND keyword checked until the end
-    return result && a == lenStr && (keyword[b] == COMMA || keyword[b] == SLASH || keyword[b] == ENDOFLINE);
+    return result && a == lenStr &&
+           ((b >= lenKeyword) || (keyword[b] == COMMA) || (keyword[b] == SLASH) || (keyword[b] == ENDOFLINE));
 }
 
 bool eqls(String str, const char* keywordPtr) {
@@ -244,7 +264,7 @@ String b2a(bool input) {
 
 // string to boolean
 bool s2b(String input) {
-    return eqls(input, STR_TRUE);
+    return eqls(input, STR_TRUE) || eqls(input, CLI_ON) || (input == "1") || eqls(input, "yes");
 }
 
 // ===== PRINT FUNCTIONS ===== //
@@ -311,6 +331,8 @@ void prntln(const uint32_t i) {
 
 /* ===== WiFi ===== */
 void setWifiChannel(uint8_t ch, bool force) {
+    if ((ch < 1) || (ch > 14)) return; // channels are 1..14; never drive the radio to channel 0
+
     if (((ch != wifi_channel) || force) && (ch < 15)) {
         wifi_channel = ch;
         wifi_set_channel(wifi_channel);
@@ -437,6 +459,10 @@ String macToStr(const uint8_t* mac) {
     return bytesToStr(mac, 6);
 }
 
+bool isHexDigitChar(char c) {
+    return ((c >= '0') && (c <= '9')) || ((c >= 'a') && (c <= 'f')) || ((c >= 'A') && (c <= 'F'));
+}
+
 bool strToMac(String macStr, uint8_t* mac) {
     macStr.replace(String(DOUBLEPOINT), String());  // ":" -> ""
     macStr.replace("0x", String());                 // "0x" -> ""
@@ -449,47 +475,76 @@ bool strToMac(String macStr, uint8_t* mac) {
         return false;
     }
 
+    for (uint8_t i = 0; i < 12; i++) {
+        if (!isHexDigitChar(macStr.charAt(i))) {
+            prntln(F_ERROR_MAC);
+            return false;
+        }
+    }
+
     for (uint8_t i = 0; i < 6; i++) mac[i] = strtoul((macStr.substring(i * 2, i * 2 + 2)).c_str(), NULL, 16);
 
     return true;
 }
 
 bool strToIP(String ipStr, uint8_t* ip) {
-    String parts[4]  = { "0", "0", "0", "0" };
-    int    ipAddr[4] = { -1, -1, -1, -1 };
+    ipStr.trim();
 
-    int j = 0;
+    int  parts    = 0;
+    int  value    = 0;
+    bool hasDigit = false;
 
-    for (int i = 0; i<ipStr.length(); i++) {
-        if (ipStr[i] == '.') j++;
-        else parts[j] += ipStr[i];
+    for (unsigned int i = 0; i <= ipStr.length(); i++) {
+        char c = (i < ipStr.length()) ? ipStr.charAt(i) : POINT;
+
+        if (c == POINT) {
+            if (!hasDigit || (parts >= 4) || (value > 255)) return false;
+
+            ip[parts++] = (uint8_t)value;
+            value       = 0;
+            hasDigit    = false;
+        } else if ((c >= '0') && (c <= '9')) {
+            hasDigit = true;
+            value    = value * 10 + (c - '0');
+
+            if (value > 255) return false;
+        } else {
+            return false;
+        }
     }
 
-    for (int i = 0; i<4; i++) {
-        ipAddr[i] = parts[i].toInt();
-        if ((ipAddr[i] < 0) || (ipAddr[i] > 255)) return false;
-    }
-
-    for (int i = 0; i<4; i++) {
-        ip[i] = (uint8_t)ipAddr[i];
-    }
-
-    return true;
+    return parts == 4;
 }
 
-void strToColor(String str, uint8_t* buf) {
+bool strToColor(String str, uint8_t* buf) {
     str.replace(":", "");
     str.replace("0x", "");
     str.replace(",", "");
     str.replace("#", "");
     str.toUpperCase();
 
+    if (buf == NULL) return false;
+
     if (str.length() != 6) {
         prntln(F_COLOR_INVALID);
-        return;
+        buf[0] = buf[1] = buf[2] = 0;
+        return false;
     }
 
-    for (uint8_t i = 0; i < 3; i++) buf[i] = strtoul((str.substring(i * 2, i * 2 + 2)).c_str(), NULL, 16);
+    for (uint8_t i = 0; i < 3; i++) {
+        char c1 = str.charAt(i * 2);
+        char c2 = str.charAt(i * 2 + 1);
+
+        if (!isHexDigitChar(c1) || !isHexDigitChar(c2)) {
+            prntln(F_COLOR_INVALID);
+            buf[0] = buf[1] = buf[2] = 0;
+            return false;
+        }
+
+        buf[i] = (uint8_t)strtoul((str.substring(i * 2, i * 2 + 2)).c_str(), NULL, 16);
+    }
+
+    return true;
 }
 
 String center(String a, int len) {
@@ -571,7 +626,10 @@ bool readFile(String path, String& buf) {
 
     if (!f) return false;
 
-    if (f.size() == 0) return false;
+    if (f.size() == 0) {
+        f.close();
+        return false;
+    }
 
     while (f.available()) buf += (char)f.read();
 
@@ -650,20 +708,33 @@ bool renameFile(String pathFrom, String pathTo) {
         return false;
     }
 
-    LittleFS.rename(pathFrom, pathTo);
-    return true;
+    return LittleFS.rename(pathFrom, pathTo);
 }
 
 bool writeFile(String path, String& buf) {
     if (path.charAt(0) != SLASH) path = String(SLASH) + path;
-    File f = LittleFS.open(path, "w+");
+
+    // write to a sibling temp file first, so a power loss during write can't truncate the original
+    String tmpPath = path + String(".tmp");
+
+    File f = LittleFS.open(tmpPath, "w+");
 
     if (!f) return false;
 
     uint32_t len = buf.length();
-
-    for (uint32_t i = 0; i < len; i++) f.write(buf.charAt(i));
+    size_t   written = (len > 0) ? f.write((const uint8_t*)buf.c_str(), len) : 0;
     f.close();
+
+    if (written != len) {
+        LittleFS.remove(tmpPath);
+        return false;
+    }
+
+    LittleFS.remove(path);
+    if (!LittleFS.rename(tmpPath, path)) {
+        LittleFS.remove(tmpPath);
+        return false;
+    }
 
     return true;
 }
@@ -675,11 +746,10 @@ bool appendFile(String path, String& buf) {
     if (!f) return false;
 
     uint32_t len = buf.length();
-
-    for (uint32_t i = 0; i < len; i++) f.write(buf[i]);
+    size_t   written = (len > 0) ? f.write((const uint8_t*)buf.c_str(), len) : 0;
     f.close();
 
-    return true;
+    return written == len;
 }
 
 void checkFile(String path, String data) {
@@ -694,12 +764,19 @@ bool removeLines(String path, int lineFrom, int lineTo) {
 
     if (path.charAt(0) != SLASH) path = String(SLASH) + path;
 
-    String tmpPath = str(F_TMP) + path + str(F_COPY);
+    String tmpPath = path + String(".tmp");
 
     File f  = LittleFS.open(path, "r");
     File f2 = LittleFS.open(tmpPath, "w");
 
-    if (!f || !f2) return false;
+    if (!f || !f2) {
+        if (f) f.close();
+        if (f2) {
+            f2.close();
+            LittleFS.remove(tmpPath);
+        }
+        return false;
+    }
 
     while (f.available()) {
         tmp = f.read();
@@ -712,7 +789,11 @@ bool removeLines(String path, int lineFrom, int lineTo) {
     f.close();
     f2.close();
     LittleFS.remove(path);
-    LittleFS.rename(tmpPath, path);
+
+    if (!LittleFS.rename(tmpPath, path)) {
+        LittleFS.remove(tmpPath);
+        return false;
+    }
 
     return true;
 }
@@ -723,31 +804,42 @@ bool replaceLine(String path, int line, String& buf) {
 
     if (path.charAt(0) != SLASH) path = String(SLASH) + path;
 
-    String tmpPath = "/tmp" + path + "_copy";
+    String tmpPath = path + String(".tmp");
 
     File f  = LittleFS.open(path, "r");
     File f2 = LittleFS.open(tmpPath, "w");
 
-    if (!f || !f2) return false;
+    if (!f || !f2) {
+        if (f) f.close();
+        if (f2) {
+            f2.close();
+            LittleFS.remove(tmpPath);
+        }
+        return false;
+    }
 
     while (f.available()) {
         tmp = f.read();
 
-        if (c != line) f2.write(tmp);
-        else {
+        if (c != line) {
+            f2.write(tmp);
+            if (tmp == NEWLINE) c++;
+        } else {
             f2.println(buf);
 
-            while (f.read() != NEWLINE && f.available()) {}
+            while (f.available() && f.read() != NEWLINE) {}
             c++;
         }
-
-        if (tmp == NEWLINE) c++;
     }
 
     f.close();
     f2.close();
     LittleFS.remove(path);
-    LittleFS.rename(tmpPath, path);
+
+    if (!LittleFS.rename(tmpPath, path)) {
+        LittleFS.remove(tmpPath);
+        return false;
+    }
 
     return true;
 }

@@ -7,7 +7,6 @@ extern "C" {
   #include "user_interface.h"
 }
 #include "language.h"
-#include "SimpleList.h"
 #include "Accesspoints.h"
 #include "Names.h"
 
@@ -74,16 +73,18 @@ class Stations {
         bool changed = false;
 
     private:
+        // fixed-capacity station table: no per-station heap allocations during sniffing
         struct Station {
-            uint8_t   ap;
-            uint8_t   ch;
-            uint8_t * mac;
-            uint32_t* pkts;
-            uint32_t* time;
-            bool      selected;
+            uint8_t  ap;
+            uint8_t  ch;
+            uint8_t  mac[6];
+            uint32_t pkts;
+            uint32_t time;
+            bool     selected;
         };
 
-        SimpleList<Station>* list;
+        Station stations[STATION_LIST_SIZE];
+        int     stationCount = 0;
 
         int findStation(uint8_t* mac);
         int findAccesspoint(uint8_t* mac);

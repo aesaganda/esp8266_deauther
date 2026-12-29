@@ -19,14 +19,17 @@ extern "C" {
 #include "CLI.h"
 #include "Attack.h"
 #include "Scan.h"
+#include "Radio.h"
 
 extern bool progmemToSpiffs(const char* adr, int len, String path);
+extern void setWifiChannel(uint8_t ch, bool force);
 
 #include "webfiles.h"
 
 extern Scan   scan;
 extern CLI    cli;
 extern Attack attack;
+extern IDS    ids;
 
 typedef enum wifi_mode_t {
     off = 0,
@@ -47,6 +50,7 @@ namespace wifi {
     // ===== PRIVATE ===== //
     wifi_mode_t   mode;
     ap_settings_t ap_settings;
+    bool          routesRegistered = false;
 
     // Server and other global objects
     ESP8266WebServer server(80);
@@ -63,6 +67,7 @@ namespace wifi {
             debuglnF("ERROR: Path longer than 32 characters");
         } else {
             strncpy(ap_settings.path, path.c_str(), 32);
+            ap_settings.path[32] = '\0';
         }
     }
 
@@ -71,6 +76,7 @@ namespace wifi {
             debuglnF("ERROR: SSID longer than 32 characters");
         } else {
             strncpy(ap_settings.ssid, ssid.c_str(), 32);
+            ap_settings.ssid[32] = '\0';
         }
     }
 
@@ -81,6 +87,7 @@ namespace wifi {
             debuglnF("ERROR: Password must be at least 8 characters long");
         } else {
             strncpy(ap_settings.password, password.c_str(), 64);
+            ap_settings.password[64] = '\0';
         }
     }
 
@@ -107,8 +114,12 @@ namespace wifi {
         }
 
         String path = server.arg("dir");
-        // debugF("handleFileList: ");
-        // debugln(path);
+
+        // only allow listing inside the web root; never expose /settings.json or other root files
+        if ((path.indexOf("..") >= 0) || ((path != "/web") && (path.indexOf("/web/") != 0))) {
+            server.send(403, str(W_TXT), String("Forbidden"));
+            return;
+        }
 
         Dir dir = LittleFS.openDir(path);
 
@@ -151,6 +162,8 @@ namespace wifi {
         else if (filename.endsWith(str(W_DOT_PDF))) return str(W_XPDF);
         else if (filename.endsWith(str(W_DOT_ZIP))) return str(W_XZIP);
         else if (filename.endsWith(str(W_DOT_JSON))) return str(W_JSON);
+        else if (filename.endsWith(F(".lang"))) return str(W_JSON);
+        else if (filename.endsWith(F(".svg"))) return F("image/svg+xml");
         return str(W_TXT);
     }
 
@@ -158,6 +171,7 @@ namespace wifi {
         // prnt(W_AP_REQUEST);
         // prnt(path);
 
+        if (path.indexOf("..") >= 0) return false;
         if (path.charAt(0) != '/') path = '/' + path;
         if (path.charAt(path.length() - 1) == '/') path += String(F("index.html"));
 
@@ -173,14 +187,47 @@ namespace wifi {
             }
         }
 
+        // only serve files from the web asset directory; never expose root state files
+        // (/settings.json, /ids.log, /autostart.txt, ...) through the generic file handler
+        String webPrefix = String(ap_settings.path);
+        if (webPrefix.charAt(webPrefix.length() - 1) != '/') webPrefix += '/';
+        if ((path.indexOf(webPrefix) != 0) && (path.indexOf("/web/") != 0)) return false;
+
         File file = LittleFS.open(path, "r");
 
+        if (!file) return false;
+
+        bool gzipped = path.endsWith(str(W_DOT_GZIP));
+
+        // only cache immutable static assets; settings/scan JSON and logs must stay fresh
+        bool cacheable = path.endsWith(".html") || path.endsWith(".html.gz") ||
+                         path.endsWith(".css") || path.endsWith(".css.gz") ||
+                         path.endsWith(".js") || path.endsWith(".js.gz") ||
+                         path.endsWith(".png") || path.endsWith(".gif") || path.endsWith(".jpg") ||
+                         path.endsWith(".ico") || path.endsWith(".svg") || path.endsWith(".lang");
+
+        if (gzipped) server.sendHeader("Content-Encoding", "gzip");
+        server.sendHeader("Cache-Control", cacheable ? "max-age=3600" : "no-store");
         server.streamFile(file, contentType);
         file.close();
         // prnt(SPACE);
         // prntln(W_OK);
 
         return true;
+    }
+
+    void sendStateFile(const char* path) {
+        File file = LittleFS.open(path, "r");
+
+        server.sendHeader("Cache-Control", "no-store");
+
+        if (!file) {
+            server.send(404, str(W_TXT), str(W_FILE_NOT_FOUND));
+            return;
+        }
+
+        server.streamFile(file, str(W_JSON));
+        file.close();
     }
 
     void sendProgmem(const char* ptr, size_t size, const char* type) {
@@ -191,10 +238,15 @@ namespace wifi {
 
     // ===== PUBLIC ====== //
     void begin() {
-        // Set settings
+        // Set settings (fall back to safe defaults if stored values are invalid)
+        ap_settings.channel = 1;
         setPath("/web");
-        setSSID(settings::getAccessPointSettings().ssid);
-        setPassword(settings::getAccessPointSettings().password);
+        String ssid = String(settings::getAccessPointSettings().ssid);
+        if (ssid.length() == 0) ssid = String(AP_SSID);
+        setSSID(ssid);
+        String password = String(settings::getAccessPointSettings().password);
+        if ((password.length() < 8) || (password.length() > 64)) password = String(AP_PASSWD);
+        setPassword(password);
         setChannel(settings::getWifiSettings().channel);
         setHidden(settings::getAccessPointSettings().hidden);
         setCaptivePortal(settings::getWebSettings().captive_portal);
@@ -212,6 +264,9 @@ namespace wifi {
         // Set mac address
         wifi_set_macaddr(STATION_IF, (uint8_t*)settings::getWifiSettings().mac_st);
         wifi_set_macaddr(SOFTAP_IF, (uint8_t*)settings::getWifiSettings().mac_ap);
+
+        // keep the global radio channel in sync with the configured channel
+        setWifiChannel(ap_settings.channel, true);
     }
 
     String getMode() {
@@ -235,7 +290,8 @@ namespace wifi {
         prnt(String(F("', SSID: '")));
         prnt(ap_settings.ssid);
         prnt(String(F("', password: '")));
-        prnt(ap_settings.password);
+        // never print the AP password in plain text on serial/logs
+        for (size_t i = 0; i < strlen(ap_settings.password); i++) prnt('*');
         prnt(String(F("', channel: '")));
         prnt(ap_settings.channel);
         prnt(String(F("', hidden: ")));
@@ -263,8 +319,22 @@ namespace wifi {
         }
      */
     void startAP() {
+        // never register all routes twice (would leak/duplicate handlers); routes are registered once below
+        if (routesRegistered) {
+            WiFi.softAPConfig(ip, ip, netmask);
+            WiFi.softAP(ap_settings.ssid, ap_settings.password, ap_settings.channel, ap_settings.hidden);
+            setWifiChannel(ap_settings.channel, true);
+
+            if (mode != wifi_mode_t::ap) {
+                mode = wifi_mode_t::ap;
+                prntln(W_STARTED_AP);
+            }
+            return;
+        }
+
         WiFi.softAPConfig(ip, ip, netmask);
         WiFi.softAP(ap_settings.ssid, ap_settings.password, ap_settings.channel, ap_settings.hidden);
+        setWifiChannel(ap_settings.channel, true);
 
         dns.setErrorReplyCode(DNSReplyCode::NoError);
         dns.start(53, "*", ip);
@@ -413,26 +483,95 @@ namespace wifi {
         #endif /* ifdef USE_PROGMEM_WEB_FILES */
 
         server.on("/run", HTTP_GET, []() {
-            server.send(200, str(W_TXT), str(W_OK).c_str());
+            // Only accept XHR requests from the web UI itself. Browsers cannot add this custom
+            // header cross-origin without a CORS preflight (which this server never approves),
+            // so a malicious page can't trigger commands with an <img>/link/form CSRF request.
+            if (server.header("X-Requested-With") != "XMLHttpRequest") {
+                server.send(403, str(W_TXT), String("Forbidden"));
+                return;
+            }
+
+            // basic cross-site request protection: reject requests whose Origin/Referer is another site
+            String host    = server.hostHeader();
+            String origin  = server.header("Origin");
+            String referer = server.header("Referer");
+            bool   crossSite = false;
+
+            if (host.length() > 0) {
+                if ((origin.length() > 0) && (origin.indexOf(host) < 0)) crossSite = true;
+                if ((referer.length() > 0) && (referer.indexOf(host) < 0)) crossSite = true;
+            }
+
+            if (crossSite) {
+                server.send(403, str(W_TXT), String("Forbidden"));
+                return;
+            }
+
             String input = server.arg("cmd");
+            String lower = input;
+            lower.toLowerCase();
+
+            // never allow unauthenticated remote DoS / flash-wipe primitives from the web API
+            if ((lower.indexOf("format") == 0) || (lower.indexOf("rice") == 0) ||
+                (lower.indexOf("delay") == 0) || (lower.indexOf("write") == 0) ||
+                (lower.indexOf("delete ") == 0) || (lower.indexOf("remove file") == 0) ||
+                (lower.indexOf("run ") == 0) || (lower.indexOf("load ") == 0) ||
+                (lower.indexOf("copy ") == 0) || (lower.indexOf("rename ") == 0)) {
+                server.send(403, str(W_TXT), String("Forbidden"));
+                return;
+            }
+
             cli.exec(input);
+            server.send(200, str(W_TXT), str(W_OK).c_str());
         });
 
         server.on("/attack.json", HTTP_GET, []() {
+            server.sendHeader("Cache-Control", "no-store");
             server.send(200, str(W_JSON), attack.getStatusJSON());
+        });
+
+        server.on("/ids.json", HTTP_GET, []() {
+            server.sendHeader("Cache-Control", "no-store");
+            server.send(200, str(W_JSON), ids.getStatusJSON());
+        });
+
+        // state files written by the firmware in the LittleFS root (kept out of the generic file handler)
+        server.on("/settings.json", HTTP_GET, []() {
+            sendStateFile("/settings.json");
+        });
+
+        server.on("/scan.json", HTTP_GET, []() {
+            sendStateFile("/scan.json");
+        });
+
+        server.on("/names.json", HTTP_GET, []() {
+            sendStateFile("/names.json");
+        });
+
+        server.on("/ssids.json", HTTP_GET, []() {
+            sendStateFile("/ssids.json");
         });
 
         // called when the url is not defined here
         // use it to load content from SPIFFS
         server.onNotFound([]() {
             if (!handleFileRead(server.uri())) {
-                if (settings::getWebSettings().captive_portal) sendProgmem(indexhtml, sizeof(indexhtml), W_HTML);
-                else server.send(404, str(W_TXT), str(W_FILE_NOT_FOUND));
+                if (settings::getWebSettings().captive_portal) {
+                    #ifdef USE_PROGMEM_WEB_FILES
+                    sendProgmem(indexhtml, sizeof(indexhtml), W_HTML);
+                    #else
+                    if (!handleFileRead("/web/index.html")) server.send(404, str(W_TXT), str(W_FILE_NOT_FOUND));
+                    #endif
+                } else {
+                    server.send(404, str(W_TXT), str(W_FILE_NOT_FOUND));
+                }
             }
         });
 
         server.begin();
+        routesRegistered = true;
         mode = wifi_mode_t::ap;
+        radio::markAP(true);
 
         prntln(W_STARTED_AP);
         printStatus();
@@ -446,6 +585,7 @@ namespace wifi {
             wifi_set_opmode(STATION_MODE);
             prntln(W_STOPPED_AP);
             mode = wifi_mode_t::st;
+            radio::markAP(false);
         }
     }
 
@@ -456,11 +596,14 @@ namespace wifi {
             WiFi.softAPConfig(ip, ip, netmask);
             WiFi.softAP(ap_settings.ssid, ap_settings.password, ap_settings.channel, ap_settings.hidden);
             prntln(W_STARTED_AP);
+            radio::markAP(true);
         }
     }
 
     void update() {
-        if ((mode != wifi_mode_t::off) && !scan.isScanning()) {
+        // serve the web UI whenever the AP is up; sniffing stops the AP anyway,
+        // while AP-only scans keep it running (no reason to freeze the web server then)
+        if ((mode == wifi_mode_t::ap) && !scan.isSniffing()) {
             server.handleClient();
             dns.processNextRequest();
         }

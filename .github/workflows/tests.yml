@@ -1,0 +1,44 @@
+name: Host Unit Tests
+
+on:
+  push:
+  pull_request:
+
+jobs:
+  host-tests:
+    name: "Compile and run host tests"
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Run IDS logic tests
+        working-directory: esp8266_deauther/test
+        run: |
+          g++ -std=c++11 -Wall -Wextra -Werror test_ids_logic.cpp -o test_ids_logic
+          ./test_ids_logic
+          g++ -std=c++11 -Wall -Wextra -Werror -fsanitize=address,undefined test_ids_logic.cpp -o test_ids_logic_san
+          ./test_ids_logic_san
+
+      - name: Run checksum tests
+        working-directory: esp8266_deauther/test
+        run: |
+          g++ -std=c++11 -Wall -Wextra -Werror test_checksum.cpp -o test_checksum
+          ./test_checksum
+          g++ -std=c++11 -Wall -Wextra -Werror -fsanitize=address,undefined test_checksum.cpp -o test_checksum_san
+          ./test_checksum_san
+
+      - name: Run time parser tests
+        working-directory: esp8266_deauther/test
+        run: |
+          g++ -std=c++11 -Wall -Wextra -Werror test_time_util.cpp -o test_time_util
+          ./test_time_util
+          g++ -std=c++11 -Wall -Wextra -Werror -fsanitize=address,undefined test_time_util.cpp -o test_time_util_san
+          ./test_time_util_san
+
+      - name: Run SimpleList tests
+        working-directory: esp8266_deauther/test
+        run: |
+          g++ -std=c++11 -Wall -Wextra -Werror test_simplelist.cpp -o test_simplelist
+          ./test_simplelist
+          g++ -std=c++11 -Wall -Wextra -Werror -fsanitize=address,undefined test_simplelist.cpp -o test_simplelist_san
+          ./test_simplelist_san

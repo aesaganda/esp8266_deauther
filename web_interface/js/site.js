@@ -45,12 +45,13 @@ function showMessage(msg) {
 	}
 }
 
-function getFile(adr, callback, timeout, method, onTimeout, onError) {
+function getFile(adr, callback, timeout, method, onTimeout, onError, raw) {
 	/* fallback stuff */
 	if (adr === undefined) return;
 	if (callback === undefined) callback = function () { };
 	if (timeout === undefined) timeout = 8000;
 	if (method === undefined) method = "GET";
+	if (raw === undefined) raw = false;
 	if (onTimeout === undefined) {
 		onTimeout = function () {
 			showMessage("ERROR: timeout loading file " + adr);
@@ -66,7 +67,13 @@ function getFile(adr, callback, timeout, method, onTimeout, onError) {
 	var request = new XMLHttpRequest();
 
 	/* set parameter for request */
-	request.open(method, encodeURI(adr), true);
+	request.open(method, raw ? adr : encodeURI(adr), true);
+
+	/* mark the request as same-origin XHR: blocks simple cross-site CSRF from forms/links/images */
+	try {
+		request.setRequestHeader("X-Requested-With", "XMLHttpRequest");
+	} catch (e) { }
+
 	request.timeout = timeout;
 	request.ontimeout = onTimeout;
 	request.onerror = onError;
@@ -91,6 +98,12 @@ function getFile(adr, callback, timeout, method, onTimeout, onError) {
 
 function lang(key) {
 	return convertLineBreaks(esc(langJson[key]));
+}
+
+/* run a CLI command over the web API with proper URL encoding */
+function runCmd(cmd, callback) {
+	if (callback === undefined) callback = function () { };
+	getFile("run?cmd=" + encodeURIComponent(cmd), callback, 8000, "GET", undefined, undefined, true);
 }
 
 function parseLang(fileStr) {

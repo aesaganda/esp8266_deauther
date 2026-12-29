@@ -80,22 +80,25 @@ class Names {
         String FILE_PATH = "/names.json";
         bool changed     = false;
 
+        // fixed-capacity device table: no per-device heap allocations
         struct Device {
-            uint8_t* mac;      // mac address
-            char   * name;     // name of saved device
-            uint8_t* apBssid;  // mac address of AP (if saved device is a station)
-            uint8_t  ch;       // Wi-Fi channel of Device
-            bool     selected; // select for attacking
+            uint8_t  mac[6];                 // mac address
+            uint8_t  apBssid[6];             // mac address of AP (if saved device is a station)
+            bool     hasBssid;               // true if apBssid is set
+            char     name[NAME_MAX_LENGTH + 1]; // name of saved device
+            uint8_t  ch;                     // Wi-Fi channel of Device
+            bool     selected;               // select for attacking
         };
 
-        SimpleList<Device>* list;
+        Device devices[NAME_LIST_SIZE];
+        int    deviceCount = 0;
 
         int binSearch(uint8_t* searchBytes, int lowerEnd, int upperEnd);
         bool internal_check(int num);
         void internal_select(int num);
         void internal_deselect(int num);
-        void internal_add(uint8_t* mac, String name, uint8_t* bssid, uint8_t ch, bool selected);
-        void internal_add(String macStr, String name, String bssidStr, uint8_t ch, bool selected);
+        bool internal_add(uint8_t* mac, String name, uint8_t* bssid, uint8_t ch, bool selected);
+        bool internal_add(String macStr, String name, String bssidStr, uint8_t ch, bool selected);
         void internal_remove(int num);
         void internal_removeAll();
 };

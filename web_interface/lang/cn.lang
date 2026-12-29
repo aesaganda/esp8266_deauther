@@ -70,5 +70,20 @@
 	"setting_beaconInterval": "启用时，每隔1s会发送一次信标帧(Beacon)。关闭时，时间间隔会变成100ms。\n一个长的时间间隔意味着更稳定和更高效的数据包，但在扫描客户端和接入点时会花费您更多时间。",
 	"setting_randomTX": "启用随机传输功率来发送信标帧和探测请求帧。",
 	"setting_probesPerSSID": "探测攻击模式下发送给每个SSID的探测请求帧。",
-	"setting_lang": "Web界面的默认语言。\n请确认语言文件是否存在！"
+	"setting_lang": "Web界面的默认语言。\n请确认语言文件是否存在！",
+	"setting_ids": "Enables the defensive intrusion detection system (deauth/beacon/probe flood and evil twin detection).",
+	"setting_idsDeauthThreshold": "Deauth/disassociation frames per second that trigger a flood alert. 0 disables the detector.",
+	"setting_idsBeaconThreshold": "Beacon frames per second that trigger a flood alert. 0 disables the detector.",
+	"setting_idsProbeThreshold": "Probe request frames per second that trigger a flood alert. 0 disables the detector.",
+	"ids": "IDS",
+	"ids_info": "Defensive intrusion detection system. Detects deauth, beacon and probe floods and evil twin / rogue access points.",
+	"ids_sniffing": "IDS only monitors while sniffing; run a WiFi scan / packet monitor.",
+	"ids_enabled": "Enabled",
+	"ids_alerting": "Alerting",
+	"ids_alerts": "Alerts",
+	"ids_deauth": "Deauth/s",
+	"ids_beacon": "Beacon/s",
+	"ids_probe": "Probe/s",
+	"ids_toggle": "TOGGLE IDS",
+	"ids_clear_log": "CLEAR LOG"
 }

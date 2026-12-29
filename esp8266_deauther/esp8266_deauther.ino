@@ -28,6 +28,7 @@ extern "C" {
 #include "SSIDs.h"
 #include "Scan.h"
 #include "Attack.h"
+#include "IDS.h"
 #include "CLI.h"
 #include "DisplayUI.h"
 #include "A_config.h"
@@ -41,6 +42,7 @@ Accesspoints accesspoints;
 Stations     stations;
 Scan   scan;
 Attack attack;
+IDS    ids;
 CLI    cli;
 DisplayUI displayUI;
 
@@ -63,9 +65,8 @@ void setup() {
 
     // start SPIFFS
     prnt(SETUP_MOUNT_SPIFFS);
-    // bool spiffsError = !LittleFS.begin();
-    LittleFS.begin();
-    prntln(/*spiffsError ? SETUP_ERROR : */ SETUP_OK);
+    bool spiffsError = !LittleFS.begin();
+    prntln(spiffsError ? SETUP_ERROR : SETUP_OK);
 
     // Start EEPROM
     EEPROMHelper::begin(EEPROM_SIZE);
@@ -82,16 +83,11 @@ void setup() {
     prntln(SETUP_OK);
 #endif // ifdef FORMAT_EEPROM
 
-    // Format SPIFFS when in boot-loop
-    if (/*spiffsError || */ !EEPROMHelper::checkBootNum(BOOT_COUNTER_ADDR)) {
-        prnt(SETUP_FORMAT_SPIFFS);
-        LittleFS.format();
-        prntln(SETUP_OK);
-
-        prnt(SETUP_FORMAT_EEPROM);
-        EEPROMHelper::format(EEPROM_SIZE);
-        prntln(SETUP_OK);
-
+    // Never auto-format EEPROM/LittleFS on repeated resets: a brownout or setup crash
+    // must not wipe the user's SSIDs, names and settings. Just reset the boot counter
+    // and let the user recover explicitly with the reset command or Reset_Sketch.
+    if (!EEPROMHelper::checkBootNum(BOOT_COUNTER_ADDR)) {
+        prntln(SETUP_BOOTLOOP);
         EEPROMHelper::resetBootNum(BOOT_COUNTER_ADDR);
     }
 
@@ -115,6 +111,13 @@ void setup() {
     if (settings::getDisplaySettings().enabled) {
         displayUI.setup();
         displayUI.mode = DISPLAY_MODE::INTRO;
+    }
+
+    // apply persisted IDS state and thresholds
+    {
+        const ids_settings_t& idsSettings = settings::getIDSettings();
+        ids.setEnabled(idsSettings.enabled);
+        ids.setThresholds(idsSettings.deauth_threshold, idsSettings.beacon_threshold, idsSettings.probe_threshold);
     }
 
     // load everything else
@@ -160,6 +163,7 @@ void loop() {
     cli.update();    // read and run serial input
     scan.update();   // run scan
     ssids.update();  // run random mode, if enabled
+    ids.update();    // watch for rogue APs / evil twins
 
     // auto-save
     if (settings::getAutosaveSettings().enabled
@@ -179,7 +183,15 @@ void loop() {
     }
 
     resetButton->update();
-    if (resetButton->holding(5000)) {
+
+    static bool resetTriggered = false;
+
+    if (!resetTriggered && resetButton->holding(5000)) {
+        resetTriggered = true;
+
+        scan.stop();
+        attack.stop();
+
         led::setMode(LED_MODE::SCAN);
         DISPLAY_MODE _mode = displayUI.mode;
         displayUI.mode = DISPLAY_MODE::RESETTING;
@@ -187,10 +199,17 @@ void loop() {
 
         settings::reset();
         settings::save(true);
+        {
+            const ids_settings_t& idsSettings = settings::getIDSettings();
+            ids.setEnabled(idsSettings.enabled);
+            ids.setThresholds(idsSettings.deauth_threshold, idsSettings.beacon_threshold, idsSettings.probe_threshold);
+        }
 
         delay(2000);
 
         led::setMode(LED_MODE::IDLE);
         displayUI.mode = _mode;
     }
+
+    if (!resetButton->read()) resetTriggered = false;
 }
